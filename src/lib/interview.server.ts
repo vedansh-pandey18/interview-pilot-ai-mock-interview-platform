@@ -1,8 +1,8 @@
 const GATEWAY = "https://ai.gateway.lovable.dev/v1/chat/completions";
 
-export type GatewayMessage = { role: "system" | "user"; content: string };
+export type GatewayMessage = { role: "system" | "user" | "assistant"; content: string };
 
-export async function callGatewayJson<T>(messages: GatewayMessage[]): Promise<T> {
+async function callGateway(messages: GatewayMessage[], jsonMode: boolean): Promise<string> {
   const key = process.env.LOVABLE_API_KEY;
   if (!key) throw new Error("AI is not configured yet. Please try again later.");
 
@@ -16,7 +16,7 @@ export async function callGatewayJson<T>(messages: GatewayMessage[]): Promise<T>
     body: JSON.stringify({
       model: "google/gemini-3.6-flash",
       messages,
-      response_format: { type: "json_object" },
+      ...(jsonMode ? { response_format: { type: "json_object" } } : {}),
     }),
   });
 
@@ -27,7 +27,17 @@ export async function callGatewayJson<T>(messages: GatewayMessage[]): Promise<T>
   if (!res.ok) throw new Error(`AI request failed (${res.status}).`);
 
   const data = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
-  const raw = data.choices?.[0]?.message?.content ?? "";
+  return data.choices?.[0]?.message?.content ?? "";
+}
+
+export async function callGatewayText(messages: GatewayMessage[]): Promise<string> {
+  const text = (await callGateway(messages, false)).trim();
+  if (!text) throw new Error("The interviewer had nothing to say. Please try again.");
+  return text;
+}
+
+export async function callGatewayJson<T>(messages: GatewayMessage[]): Promise<T> {
+  const raw = await callGateway(messages, true);
   const cleaned = raw
     .replace(/^```(?:json)?/i, "")
     .replace(/```$/, "")

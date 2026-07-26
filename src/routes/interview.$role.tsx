@@ -1,13 +1,9 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Send, Timer } from "lucide-react";
 import { getRole } from "@/lib/roles";
-import {
-  generateQuestions,
-  gradeInterview,
-  type InterviewQuestion,
-} from "@/lib/interview.functions";
+import { interviewTurn, gradeInterview, type ChatMessage } from "@/lib/interview.functions";
 import { saveSession } from "@/lib/session-store";
 
 export const Route = createFileRoute("/interview/$role")({
@@ -28,8 +24,8 @@ export const Route = createFileRoute("/interview/$role")({
   component: InterviewRoom,
 });
 
-type Turn = { role: "interviewer" | "candidate"; text: string };
-type Answer = { question: string; answer: string; secondsUsed: number; secondsAllowed: number };
+const TOTAL_QUESTIONS = 5;
+const SECONDS_PER_QUESTION = 180;
 
 function formatTime(s: number) {
   const m = Math.floor(Math.max(0, s) / 60);
@@ -41,64 +37,48 @@ function InterviewRoom() {
   const { role: roleId } = Route.useParams();
   const role = getRole(roleId);
   const navigate = useNavigate();
-  const start = useServerFn(generateQuestions);
+  const turn = useServerFn(interviewTurn);
   const grade = useServerFn(gradeInterview);
 
-  const [questions, setQuestions] = useState<InterviewQuestion[]>([]);
-  const [turns, setTurns] = useState<Turn[]>([]);
-  const [index, setIndex] = useState(0);
+  // Full conversation history — every request resends all of this.
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [answered, setAnswered] = useState(0);
   const [input, setInput] = useState("");
-  const [remaining, setRemaining] = useState(0);
+  const [remaining, setRemaining] = useState(SECONDS_PER_QUESTION);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
-  const answersRef = useRef<Answer[]>([]);
+  const startedRef = useRef(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  const current = questions[index];
-  const allowed = current?.seconds ?? 0;
-  const progress = useMemo(
-    () => (questions.length ? (index / questions.length) * 100 : 0),
-    [index, questions.length],
-  );
+  const finished = answered >= TOTAL_QUESTIONS;
+  const progress = (Math.min(answered, TOTAL_QUESTIONS) / TOTAL_QUESTIONS) * 100;
 
   useEffect(() => {
-    if (!role) return;
-    let cancelled = false;
-    setLoading(true);
-    start({ data: { roleTitle: role.title, focus: role.focus } })
-      .then((res) => {
-        if (cancelled) return;
-        setQuestions(res.questions);
-        setTurns([
-          {
-            role: "interviewer",
-            text: `Hi! I'll be your interviewer for the ${role.title} role today. We'll go through ${res.questions.length} questions — take your time, but keep an eye on the timer.`,
-          },
-          { role: "interviewer", text: res.questions[0].text },
-        ]);
-        setRemaining(res.questions[0].seconds);
+    if (!role || startedRef.current) return;
+    startedRef.current = true;
+    const opening: ChatMessage[] = [{ role: "user", content: "Start the interview." }];
+    turn({ data: { roleId, messages: opening } })
+      .then((res: { reply: string }) => {
+        setMessages([...opening, { role: "assistant", content: res.reply }]);
+        setRemaining(SECONDS_PER_QUESTION);
         setLoading(false);
       })
       .catch((e: Error) => {
-        if (cancelled) return;
         setError(e.message);
         setLoading(false);
       });
-    return () => {
-      cancelled = true;
-    };
-  }, [role, start]);
+  }, [role, roleId, turn]);
 
   useEffect(() => {
-    if (loading || submitting || !current) return;
+    if (loading || submitting || finished) return;
     const t = setInterval(() => setRemaining((r) => (r > 0 ? r - 1 : 0)), 1000);
     return () => clearInterval(t);
-  }, [loading, submitting, current, index]);
+  }, [loading, submitting, finished, answered]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
-  }, [turns, submitting]);
+  }, [messages, submitting]);
 
   if (!role) {
     return (
@@ -114,39 +94,34 @@ function InterviewRoom() {
   }
 
   async function submitAnswer() {
-    if (!current || submitting) return;
-    const text = input.trim();
-    answersRef.current = [
-      ...answersRef.current,
-      {
-        question: current.text,
-        answer: text,
-        secondsUsed: Math.max(0, allowed - remaining),
-        secondsAllowed: allowed,
-      },
-    ];
-    setTurns((t) => [...t, { role: "candidate", text: text || "(skipped)" }]);
+    if (loading || submitting || finished) return;
+    const text = input.trim() || "(no answer given)";
+    const nextAnswered = answered + 1;
+    const history: ChatMessage[] = [...messages, { role: "user", content: text }];
+
+    setMessages(history);
     setInput("");
-
-    const next = questions[index + 1];
-    if (next) {
-      setIndex(index + 1);
-      setRemaining(next.seconds);
-      setTurns((t) => [...t, { role: "interviewer", text: next.text }]);
-      return;
-    }
-
+    setAnswered(nextAnswered);
     setSubmitting(true);
-    setTurns((t) => [
-      ...t,
-      { role: "interviewer", text: "That's the last one. Scoring your interview now…" },
-    ]);
+    setError(null);
+
     try {
-      const report = await grade({
-        data: { roleTitle: role!.title, answers: answersRef.current },
-      });
-      saveSession({ roleTitle: role!.title, report });
-      navigate({ to: "/report" });
+      // Always send the entire conversation, never just the latest message.
+      const res = await turn({ data: { roleId, messages: history } });
+      const withReply: ChatMessage[] = [...history, { role: "assistant", content: res.reply }];
+      setMessages(withReply);
+
+      if (nextAnswered >= TOTAL_QUESTIONS) {
+        const report = await grade({
+          data: { roleTitle: role!.title, evaluation: res.reply },
+        });
+        saveSession({ roleTitle: role!.title, report });
+        navigate({ to: "/report" });
+        return;
+      }
+
+      setRemaining(SECONDS_PER_QUESTION);
+      setSubmitting(false);
     } catch (e) {
       setError((e as Error).message);
       setSubmitting(false);
@@ -172,7 +147,7 @@ function InterviewRoom() {
             }`}
           >
             <Timer className="h-3.5 w-3.5" />
-            {loading ? "--:--" : formatTime(remaining)}
+            {loading || finished ? "--:--" : formatTime(remaining)}
           </span>
         </div>
         <div className="h-1 w-full bg-navy-soft">
@@ -195,29 +170,31 @@ function InterviewRoom() {
           </div>
         )}
         <div className="space-y-5">
-          {turns.map((turn, i) => (
+          {messages.slice(1).map((m, i) => (
             <div
               key={i}
-              className={turn.role === "candidate" ? "flex justify-end" : "flex justify-start"}
+              className={m.role === "user" ? "flex justify-end" : "flex justify-start"}
             >
               <div
                 className={
-                  turn.role === "candidate"
+                  m.role === "user"
                     ? "max-w-[80%] whitespace-pre-wrap rounded-2xl rounded-br-sm bg-primary px-4 py-3 text-sm leading-relaxed text-primary-foreground"
                     : "max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-bl-sm border border-border bg-card px-4 py-3 text-sm leading-relaxed text-card-foreground shadow-panel"
                 }
               >
-                {turn.role === "interviewer" && (
+                {m.role === "assistant" && (
                   <span className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
                     Interviewer
                   </span>
                 )}
-                {turn.text}
+                {m.content}
               </div>
             </div>
           ))}
           {submitting && (
-            <p className="animate-pulse text-sm text-muted-foreground">Building your report…</p>
+            <p className="animate-pulse text-sm text-muted-foreground">
+              {finished ? "Building your report…" : "The interviewer is thinking…"}
+            </p>
           )}
         </div>
       </div>
@@ -234,24 +211,24 @@ function InterviewRoom() {
                   void submitAnswer();
                 }
               }}
-              disabled={loading || submitting || !current}
+              disabled={loading || submitting || finished}
               rows={3}
               placeholder="Type your answer…"
               className="flex-1 resize-none rounded-lg border border-input bg-background px-4 py-3 text-sm leading-relaxed text-foreground outline-none transition-shadow placeholder:text-muted-foreground focus:ring-2 focus:ring-ring/40 disabled:opacity-50"
             />
             <button
               onClick={() => void submitAnswer()}
-              disabled={loading || submitting || !current}
+              disabled={loading || submitting || finished}
               className="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40"
             >
-              {index === questions.length - 1 && questions.length > 0 ? "Finish" : "Send"}
+              {answered === TOTAL_QUESTIONS - 1 ? "Finish" : "Send"}
               <Send className="h-4 w-4" />
             </button>
           </div>
           <p className="mt-2 text-xs text-muted-foreground">
-            {questions.length > 0
-              ? `Question ${Math.min(index + 1, questions.length)} of ${questions.length} · ⌘/Ctrl + Enter to send`
-              : "Preparing your interview"}
+            {loading
+              ? "Preparing your interview"
+              : `Question ${Math.min(answered + 1, TOTAL_QUESTIONS)} of ${TOTAL_QUESTIONS} · ⌘/Ctrl + Enter to send`}
           </p>
         </div>
       </div>

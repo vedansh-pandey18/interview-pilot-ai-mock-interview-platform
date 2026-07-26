@@ -1,51 +1,39 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { callGatewayJson } from "./interview.server";
+import { callGatewayJson, callGatewayText } from "./interview.server";
+import { buildSystemPrompt } from "./interview-prompt";
 
-const StartInput = z.object({ roleTitle: z.string().min(1), focus: z.array(z.string()) });
+export type ChatMessage = { role: "user" | "assistant"; content: string };
 
-export type InterviewQuestion = { id: number; text: string; seconds: number };
+const TurnInput = z.object({
+  roleId: z.string().min(1),
+  messages: z
+    .array(
+      z.object({
+        role: z.enum(["user", "assistant"]),
+        content: z.string(),
+      }),
+    )
+    .min(1),
+});
 
-export const generateQuestions = createServerFn({ method: "POST" })
-  .inputValidator((data: unknown) => StartInput.parse(data))
+/**
+ * Sends the FULL conversation (system prompt + every prior assistant/user turn)
+ * to the model on every request and returns the interviewer's next message.
+ */
+export const interviewTurn = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => TurnInput.parse(data))
   .handler(async ({ data }) => {
-    const result = await callGatewayJson<{ questions?: Array<{ text?: string; seconds?: number }> }>([
-      {
-        role: "system",
-        content:
-          "You are a senior technical interviewer. Return strict JSON only, shaped as " +
-          '{"questions":[{"text":string,"seconds":number}]}. Exactly 5 questions, ordered easy to hard. ' +
-          "Mix one behavioural and four role-specific technical questions. seconds is a realistic answer budget between 90 and 240.",
-      },
-      {
-        role: "user",
-        content: `Create a mock interview for the role: ${data.roleTitle}. Focus areas: ${data.focus.join(", ")}.`,
-      },
+    const reply = await callGatewayText([
+      { role: "system", content: buildSystemPrompt(data.roleId) },
+      ...data.messages,
     ]);
-
-    const questions: InterviewQuestion[] = (result.questions ?? [])
-      .filter((q) => typeof q.text === "string" && q.text.trim().length > 0)
-      .slice(0, 5)
-      .map((q, i) => ({
-        id: i + 1,
-        text: q.text!.trim(),
-        seconds: Math.min(300, Math.max(60, Math.round(q.seconds ?? 150))),
-      }));
-
-    if (questions.length === 0) throw new Error("Could not generate questions. Please try again.");
-    return { questions };
+    return { reply };
   });
 
 const ReportInput = z.object({
   roleTitle: z.string().min(1),
-  answers: z.array(
-    z.object({
-      question: z.string(),
-      answer: z.string(),
-      secondsUsed: z.number(),
-      secondsAllowed: z.number(),
-    }),
-  ),
+  evaluation: z.string().min(1),
 });
 
 export type QuestionScore = {
@@ -70,21 +58,16 @@ export const gradeInterview = createServerFn({ method: "POST" })
       {
         role: "system",
         content:
-          "You are a strict but fair interview evaluator. Return strict JSON only, shaped as " +
+          "You convert an interviewer's written FINAL EVALUATION into strict JSON. Return JSON only, shaped as " +
           '{"overallScore":number,"summary":string,"perQuestion":[{"question":string,"score":number,"feedback":string}],' +
           '"strengths":[string],"weaknesses":[string],"modelAnswer":{"question":string,"answer":string}}. ' +
-          "Scores are 0-10. Give 3 strengths and 3 weaknesses, each one short sentence. " +
-          "modelAnswer is an exemplary answer (120-200 words) to the question the candidate handled worst. " +
-          "Empty or very short answers must score 0-2. overallScore is 0-100.",
+          "Copy the content faithfully from the evaluation — do not invent new scores, strengths, weaknesses or answers. " +
+          "Per-question scores stay 0-10. overallScore is the average of the per-question scores scaled to 0-100. " +
+          "summary is a two-sentence encouraging overview. modelAnswer is the weakest-answer model response and its question.",
       },
       {
         role: "user",
-        content: `Role: ${data.roleTitle}\n\nTranscript:\n${data.answers
-          .map(
-            (a, i) =>
-              `Q${i + 1}: ${a.question}\nAnswer (${a.secondsUsed}s of ${a.secondsAllowed}s): ${a.answer || "(no answer given)"}`,
-          )
-          .join("\n\n")}`,
+        content: `Role: ${data.roleTitle}\n\nFINAL EVALUATION:\n${data.evaluation}`,
       },
     ]);
 
