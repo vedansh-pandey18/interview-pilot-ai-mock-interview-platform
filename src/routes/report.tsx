@@ -53,6 +53,12 @@ function ReportPage() {
   }
 
   const { report, roleTitle } = session;
+  const modelAnswers =
+    report.modelAnswers?.length
+      ? report.modelAnswers
+      : report.modelAnswer
+        ? [report.modelAnswer]
+        : [];
 
   return (
     <main className="min-h-screen bg-background pb-20">
