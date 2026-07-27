@@ -186,7 +186,9 @@ function InterviewRoom() {
           </div>
         )}
         <div className="space-y-5">
-          {messages.slice(1).map((m, i) => (
+          {messages.slice(1).map((m, i) => {
+            const isQuestion = m.role === "assistant" && m.content.includes("?");
+            return (
             <div
               key={i}
               className={m.role === "user" ? "flex justify-end" : "flex justify-start"}
@@ -195,34 +197,66 @@ function InterviewRoom() {
                 className={
                   m.role === "user"
                     ? "max-w-[80%] whitespace-pre-wrap rounded-2xl rounded-br-sm bg-primary px-4 py-3 text-sm leading-relaxed text-primary-foreground"
-                    : "max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-bl-sm border border-border bg-card px-4 py-3 text-sm leading-relaxed text-card-foreground shadow-panel"
+                    : isQuestion
+                      ? "max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-bl-sm border border-border border-l-4 border-l-gold bg-card px-4 py-3 text-sm font-medium leading-relaxed text-card-foreground shadow-panel"
+                      : "max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-bl-sm border border-border bg-secondary px-4 py-3 text-sm italic leading-relaxed text-muted-foreground"
                 }
               >
                 {m.role === "assistant" && (
                   <span className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-                    Interviewer
+                    {isQuestion ? "Interviewer" : "Interviewer · note"}
                   </span>
                 )}
                 {m.content}
               </div>
             </div>
-          ))}
+            );
+          })}
           {submitting && (
-            <p className="animate-pulse text-sm text-muted-foreground">
-              {finished ? "Building your report…" : "The interviewer is thinking…"}
-            </p>
+            <div className="flex justify-start">
+              <div className="inline-flex items-center gap-2 rounded-2xl rounded-bl-sm border border-border bg-card px-4 py-3 shadow-panel">
+                <span className="h-2 w-2 animate-bounce rounded-full bg-muted-foreground [animation-delay:-0.3s]" />
+                <span className="h-2 w-2 animate-bounce rounded-full bg-muted-foreground [animation-delay:-0.15s]" />
+                <span className="h-2 w-2 animate-bounce rounded-full bg-muted-foreground" />
+                <span className="ml-1 text-xs text-muted-foreground">
+                  {finished ? "Building your report…" : "The interviewer is typing…"}
+                </span>
+              </div>
+            </div>
           )}
         </div>
       </div>
 
       <div className="border-t border-border bg-card">
         <div className="mx-auto w-full max-w-3xl px-6 py-4">
+          {confirmShort && (
+            <div className="mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-secondary px-4 py-3 text-sm text-foreground">
+              <span className="flex-1">
+                Your answer is very short. Do you want to submit it anyway?
+              </span>
+              <button
+                onClick={() => void submitAnswer(true)}
+                className="rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground"
+              >
+                Submit anyway
+              </button>
+              <button
+                onClick={() => setConfirmShort(false)}
+                className="rounded-md border border-border px-3 py-1.5 text-xs font-semibold text-foreground"
+              >
+                Keep editing
+              </button>
+            </div>
+          )}
           <div className="flex items-end gap-3">
             <textarea
               value={input}
-              onChange={(e) => setInput(e.target.value)}
+              onChange={(e) => {
+                setInput(e.target.value);
+                if (confirmShort) setConfirmShort(false);
+              }}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+                if (e.key === "Enter" && !e.shiftKey) {
                   e.preventDefault();
                   void submitAnswer();
                 }
@@ -237,14 +271,14 @@ function InterviewRoom() {
               disabled={loading || submitting || finished}
               className="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40"
             >
-              {answered === TOTAL_QUESTIONS - 1 ? "Finish" : "Send"}
+              {answered === TOTAL_QUESTIONS - 1 ? "Finish" : "Submit Answer"}
               <Send className="h-4 w-4" />
             </button>
           </div>
           <p className="mt-2 text-xs text-muted-foreground">
             {loading
               ? "Preparing your interview"
-              : `Question ${Math.min(answered + 1, TOTAL_QUESTIONS)} of ${TOTAL_QUESTIONS} · ⌘/Ctrl + Enter to send`}
+              : `Question ${Math.min(answered + 1, TOTAL_QUESTIONS)} of ${TOTAL_QUESTIONS} · Enter to submit · Shift + Enter for a new line`}
           </p>
         </div>
       </div>
