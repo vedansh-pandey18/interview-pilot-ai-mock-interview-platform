@@ -133,16 +133,21 @@ function ReportPage() {
       </section>
 
       <section className="mx-auto max-w-3xl px-6 pt-10">
-        <div className="rounded-xl bg-navy p-6 text-navy-foreground shadow-lift">
-          <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.16em] text-gold">
-            <Sparkle className="h-4 w-4" /> Model answer
-          </h2>
-          <p className="mt-4 text-base font-semibold leading-snug">
-            {report.modelAnswer.question}
-          </p>
-          <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-navy-foreground/80">
-            {report.modelAnswer.answer}
-          </p>
+        <div className="space-y-5">
+          {modelAnswers.map((m, i) => (
+            <div key={i} className="rounded-xl bg-navy p-6 text-navy-foreground shadow-lift">
+              <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.16em] text-gold">
+                <Sparkle className="h-4 w-4" />
+                {modelAnswers.length > 1
+                  ? `Model answer ${i + 1} of ${modelAnswers.length}`
+                  : "Model answer"}
+              </h2>
+              <p className="mt-4 text-base font-semibold leading-snug">{m.question}</p>
+              <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-navy-foreground/80">
+                {m.answer}
+              </p>
+            </div>
+          ))}
         </div>
         <div className="mt-8 flex justify-center">
           <Link
