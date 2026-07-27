@@ -25,7 +25,7 @@ export const Route = createFileRoute("/interview/$role")({
 });
 
 const TOTAL_QUESTIONS = 5;
-const SECONDS_PER_QUESTION = 180;
+const DEFAULT_SECONDS = 180;
 
 function formatTime(s: number) {
   const m = Math.floor(Math.max(0, s) / 60);
@@ -44,7 +44,7 @@ function InterviewRoom() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [answered, setAnswered] = useState(0);
   const [input, setInput] = useState("");
-  const [remaining, setRemaining] = useState(SECONDS_PER_QUESTION);
+  const [remaining, setRemaining] = useState(DEFAULT_SECONDS);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -61,9 +61,9 @@ function InterviewRoom() {
     startedRef.current = true;
     const opening: ChatMessage[] = [{ role: "user", content: "Start the interview." }];
     turn({ data: { roleId, messages: opening } })
-      .then((res: { reply: string }) => {
+      .then((res: { reply: string; seconds: number }) => {
         setMessages([...opening, { role: "assistant", content: res.reply }]);
-        setRemaining(SECONDS_PER_QUESTION);
+        setRemaining(res.seconds ?? DEFAULT_SECONDS);
         setLoading(false);
       })
       .catch((e: Error) => {
@@ -134,7 +134,7 @@ function InterviewRoom() {
         return;
       }
 
-      setRemaining(SECONDS_PER_QUESTION);
+      setRemaining(res.seconds ?? DEFAULT_SECONDS);
       setSubmitting(false);
     } catch (e) {
       setError((e as Error).message);
@@ -145,16 +145,18 @@ function InterviewRoom() {
   submitRef.current = (force?: boolean) => void submitAnswer(force);
 
   return (
-    <main className="flex min-h-screen flex-col bg-background">
-      <header className="bg-navy text-navy-foreground">
-        <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-4 px-6 py-4">
+    <main className="flex h-screen flex-col overflow-hidden bg-background">
+      <header className="sticky top-0 z-30 bg-navy text-navy-foreground">
+        <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-2 px-4 py-3 sm:gap-4 sm:px-6 sm:py-4">
           <Link
             to="/"
             className="inline-flex items-center gap-2 text-sm text-navy-foreground/75 transition-colors hover:text-navy-foreground"
           >
             <ArrowLeft className="h-4 w-4" /> Exit
           </Link>
-          <span className="font-display text-sm font-semibold">{role.title} interview</span>
+          <span className="truncate font-display text-xs font-semibold sm:text-sm">
+            {role.title} interview
+          </span>
           <span
             className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-mono text-sm ${
               remaining === 0 && !loading
@@ -174,7 +176,10 @@ function InterviewRoom() {
         </div>
       </header>
 
-      <div ref={scrollRef} className="mx-auto w-full max-w-3xl flex-1 overflow-y-auto px-6 py-8">
+      <div
+        ref={scrollRef}
+        className="mx-auto w-full max-w-3xl min-h-0 flex-1 overflow-y-auto px-6 py-8"
+      >
         {loading && (
           <p className="animate-pulse text-sm text-muted-foreground">
             Your interviewer is preparing questions…
