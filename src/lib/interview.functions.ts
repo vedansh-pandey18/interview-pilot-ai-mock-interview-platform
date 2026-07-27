@@ -34,6 +34,14 @@ export const interviewTurn = createServerFn({ method: "POST" })
 const ReportInput = z.object({
   roleTitle: z.string().min(1),
   evaluation: z.string().min(1),
+  transcript: z
+    .array(
+      z.object({
+        role: z.enum(["user", "assistant"]),
+        content: z.string(),
+      }),
+    )
+    .min(1),
 });
 
 export type QuestionScore = {
@@ -54,6 +62,10 @@ export type InterviewReport = {
 export const gradeInterview = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => ReportInput.parse(data))
   .handler(async ({ data }) => {
+    const transcript = data.transcript
+      .map((m) => `${m.role === "user" ? "CANDIDATE" : "INTERVIEWER"}: ${m.content}`)
+      .join("\n\n");
+
     const report = await callGatewayJson<InterviewReport>([
       {
         role: "system",
@@ -61,15 +73,23 @@ export const gradeInterview = createServerFn({ method: "POST" })
           "You convert an interviewer's written FINAL EVALUATION into strict JSON. Return JSON only, shaped as " +
           '{"overallScore":number,"summary":string,"perQuestion":[{"question":string,"score":number,"feedback":string}],' +
           '"strengths":[string],"weaknesses":[string],"modelAnswer":{"question":string,"answer":string}}. ' +
-          "Copy the content faithfully from the evaluation — do not invent new scores, strengths, weaknesses or answers. " +
+          "perQuestion MUST contain exactly one entry for EACH of the 5 interview questions that were asked, in order — never fewer. " +
+          "Copy the content faithfully from the evaluation. If the evaluation omits a question, derive its score and one-line " +
+          "justification from the full transcript provided. " +
+          "strengths MUST contain exactly 2 items and weaknesses MUST contain exactly 2 items. " +
           "Per-question scores stay 0-10. overallScore is the average of the per-question scores scaled to 0-100. " +
           "summary is a two-sentence encouraging overview. modelAnswer is the weakest-answer model response and its question.",
       },
       {
         role: "user",
-        content: `Role: ${data.roleTitle}\n\nFINAL EVALUATION:\n${data.evaluation}`,
+        content: `Role: ${data.roleTitle}\n\nFULL INTERVIEW TRANSCRIPT:\n${transcript}\n\nFINAL EVALUATION:\n${data.evaluation}`,
       },
     ]);
 
-    return report;
+    return {
+      ...report,
+      perQuestion: (report.perQuestion ?? []).slice(0, 5),
+      strengths: (report.strengths ?? []).slice(0, 2),
+      weaknesses: (report.weaknesses ?? []).slice(0, 2),
+    };
   });

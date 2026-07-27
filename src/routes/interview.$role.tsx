@@ -48,8 +48,10 @@ function InterviewRoom() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [confirmShort, setConfirmShort] = useState(false);
   const startedRef = useRef(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const submitRef = useRef<(force?: boolean) => void>(() => {});
 
   const finished = answered >= TOTAL_QUESTIONS;
   const progress = (Math.min(answered, TOTAL_QUESTIONS) / TOTAL_QUESTIONS) * 100;
@@ -76,6 +78,12 @@ function InterviewRoom() {
     return () => clearInterval(t);
   }, [loading, submitting, finished, answered]);
 
+  // Time expired -> auto-submit whatever is in the box (or an empty answer).
+  useEffect(() => {
+    if (remaining > 0 || loading || submitting || finished) return;
+    submitRef.current(true);
+  }, [remaining, loading, submitting, finished]);
+
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
   }, [messages, submitting]);
@@ -93,9 +101,15 @@ function InterviewRoom() {
     );
   }
 
-  async function submitAnswer() {
+  async function submitAnswer(force = false) {
     if (loading || submitting || finished) return;
-    const text = input.trim() || "(no answer given)";
+    const raw = input.trim();
+    if (!force && raw.length < 20) {
+      setConfirmShort(true);
+      return;
+    }
+    setConfirmShort(false);
+    const text = raw || "(no answer given)";
     const nextAnswered = answered + 1;
     const history: ChatMessage[] = [...messages, { role: "user", content: text }];
 
@@ -113,7 +127,7 @@ function InterviewRoom() {
 
       if (nextAnswered >= TOTAL_QUESTIONS) {
         const report = await grade({
-          data: { roleTitle: role!.title, evaluation: res.reply },
+          data: { roleTitle: role!.title, evaluation: res.reply, transcript: withReply },
         });
         saveSession({ roleTitle: role!.title, report });
         navigate({ to: "/report" });
@@ -127,6 +141,8 @@ function InterviewRoom() {
       setSubmitting(false);
     }
   }
+
+  submitRef.current = (force?: boolean) => void submitAnswer(force);
 
   return (
     <main className="flex min-h-screen flex-col bg-background">
@@ -170,7 +186,9 @@ function InterviewRoom() {
           </div>
         )}
         <div className="space-y-5">
-          {messages.slice(1).map((m, i) => (
+          {messages.slice(1).map((m, i) => {
+            const isQuestion = m.role === "assistant" && m.content.includes("?");
+            return (
             <div
               key={i}
               className={m.role === "user" ? "flex justify-end" : "flex justify-start"}
@@ -179,34 +197,66 @@ function InterviewRoom() {
                 className={
                   m.role === "user"
                     ? "max-w-[80%] whitespace-pre-wrap rounded-2xl rounded-br-sm bg-primary px-4 py-3 text-sm leading-relaxed text-primary-foreground"
-                    : "max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-bl-sm border border-border bg-card px-4 py-3 text-sm leading-relaxed text-card-foreground shadow-panel"
+                    : isQuestion
+                      ? "max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-bl-sm border border-border border-l-4 border-l-gold bg-card px-4 py-3 text-sm font-medium leading-relaxed text-card-foreground shadow-panel"
+                      : "max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-bl-sm border border-border bg-secondary px-4 py-3 text-sm italic leading-relaxed text-muted-foreground"
                 }
               >
                 {m.role === "assistant" && (
                   <span className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-                    Interviewer
+                    {isQuestion ? "Interviewer" : "Interviewer · note"}
                   </span>
                 )}
                 {m.content}
               </div>
             </div>
-          ))}
+            );
+          })}
           {submitting && (
-            <p className="animate-pulse text-sm text-muted-foreground">
-              {finished ? "Building your report…" : "The interviewer is thinking…"}
-            </p>
+            <div className="flex justify-start">
+              <div className="inline-flex items-center gap-2 rounded-2xl rounded-bl-sm border border-border bg-card px-4 py-3 shadow-panel">
+                <span className="h-2 w-2 animate-bounce rounded-full bg-muted-foreground [animation-delay:-0.3s]" />
+                <span className="h-2 w-2 animate-bounce rounded-full bg-muted-foreground [animation-delay:-0.15s]" />
+                <span className="h-2 w-2 animate-bounce rounded-full bg-muted-foreground" />
+                <span className="ml-1 text-xs text-muted-foreground">
+                  {finished ? "Building your report…" : "The interviewer is typing…"}
+                </span>
+              </div>
+            </div>
           )}
         </div>
       </div>
 
       <div className="border-t border-border bg-card">
         <div className="mx-auto w-full max-w-3xl px-6 py-4">
+          {confirmShort && (
+            <div className="mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-secondary px-4 py-3 text-sm text-foreground">
+              <span className="flex-1">
+                Your answer is very short. Do you want to submit it anyway?
+              </span>
+              <button
+                onClick={() => void submitAnswer(true)}
+                className="rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground"
+              >
+                Submit anyway
+              </button>
+              <button
+                onClick={() => setConfirmShort(false)}
+                className="rounded-md border border-border px-3 py-1.5 text-xs font-semibold text-foreground"
+              >
+                Keep editing
+              </button>
+            </div>
+          )}
           <div className="flex items-end gap-3">
             <textarea
               value={input}
-              onChange={(e) => setInput(e.target.value)}
+              onChange={(e) => {
+                setInput(e.target.value);
+                if (confirmShort) setConfirmShort(false);
+              }}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+                if (e.key === "Enter" && !e.shiftKey) {
                   e.preventDefault();
                   void submitAnswer();
                 }
@@ -221,14 +271,14 @@ function InterviewRoom() {
               disabled={loading || submitting || finished}
               className="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40"
             >
-              {answered === TOTAL_QUESTIONS - 1 ? "Finish" : "Send"}
+              {answered === TOTAL_QUESTIONS - 1 ? "Finish" : "Submit Answer"}
               <Send className="h-4 w-4" />
             </button>
           </div>
           <p className="mt-2 text-xs text-muted-foreground">
             {loading
               ? "Preparing your interview"
-              : `Question ${Math.min(answered + 1, TOTAL_QUESTIONS)} of ${TOTAL_QUESTIONS} · ⌘/Ctrl + Enter to send`}
+              : `Question ${Math.min(answered + 1, TOTAL_QUESTIONS)} of ${TOTAL_QUESTIONS} · Enter to submit · Shift + Enter for a new line`}
           </p>
         </div>
       </div>
