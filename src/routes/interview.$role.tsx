@@ -48,8 +48,10 @@ function InterviewRoom() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [confirmShort, setConfirmShort] = useState(false);
   const startedRef = useRef(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const submitRef = useRef<(force?: boolean) => void>(() => {});
 
   const finished = answered >= TOTAL_QUESTIONS;
   const progress = (Math.min(answered, TOTAL_QUESTIONS) / TOTAL_QUESTIONS) * 100;
@@ -76,6 +78,12 @@ function InterviewRoom() {
     return () => clearInterval(t);
   }, [loading, submitting, finished, answered]);
 
+  // Time expired -> auto-submit whatever is in the box (or an empty answer).
+  useEffect(() => {
+    if (remaining > 0 || loading || submitting || finished) return;
+    submitRef.current(true);
+  }, [remaining, loading, submitting, finished]);
+
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
   }, [messages, submitting]);
@@ -93,9 +101,15 @@ function InterviewRoom() {
     );
   }
 
-  async function submitAnswer() {
+  async function submitAnswer(force = false) {
     if (loading || submitting || finished) return;
-    const text = input.trim() || "(no answer given)";
+    const raw = input.trim();
+    if (!force && raw.length < 20) {
+      setConfirmShort(true);
+      return;
+    }
+    setConfirmShort(false);
+    const text = raw || "(no answer given)";
     const nextAnswered = answered + 1;
     const history: ChatMessage[] = [...messages, { role: "user", content: text }];
 
@@ -113,7 +127,7 @@ function InterviewRoom() {
 
       if (nextAnswered >= TOTAL_QUESTIONS) {
         const report = await grade({
-          data: { roleTitle: role!.title, evaluation: res.reply },
+          data: { roleTitle: role!.title, evaluation: res.reply, transcript: withReply },
         });
         saveSession({ roleTitle: role!.title, report });
         navigate({ to: "/report" });
@@ -127,6 +141,8 @@ function InterviewRoom() {
       setSubmitting(false);
     }
   }
+
+  submitRef.current = (force?: boolean) => void submitAnswer(force);
 
   return (
     <main className="flex min-h-screen flex-col bg-background">
