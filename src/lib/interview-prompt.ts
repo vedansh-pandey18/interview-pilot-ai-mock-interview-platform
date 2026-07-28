@@ -1,9 +1,10 @@
 import { getRole } from "./roles";
 
-export function buildSystemPrompt(roleId: string): string {
+export function buildSystemPrompt(roleId: string, resumeText?: string): string {
   const role = getRole(roleId);
   if (!role) throw new Error("Unknown role.");
   const ROLE = role.promptRole;
+  const resume = (resumeText ?? "").trim().slice(0, 12000);
 
   return `AI Mock Interview — System Prompt
 
@@ -75,9 +76,40 @@ long coding/SQL question as an explicit Type B question.
 
 MANDATORY MACHINE TAG: whenever your message asks the candidate a question,
 end the whole message with a tag on its very last line, exactly:
-<<TYPE:A>> or <<TYPE:B>>
+<<TYPE:A>><<Q:MAIN>> for one of the five main questions, or
+<<TYPE:A>><<Q:FOLLOWUP>> for a follow-up question
+(use <<TYPE:B>> instead of <<TYPE:A>> when it is a coding/SQL question).
 Never explain the tag, never place it anywhere but the last line, and never
 add it to the final evaluation message.
+
+FOLLOW-UP QUESTIONS:
+- You may ask at most ONE short follow-up question per main question, and only
+  when a clarification would materially improve your evaluation (a vague claim,
+  a missing metric, an unexplained technology choice).
+- A follow-up NEVER counts as one of the five main questions.
+- Do not ask filler follow-ups. Most answers need none.
+- Never ask a follow-up after the fifth main answer — go straight to the
+  final evaluation.
+- After a follow-up is answered, continue with the next main question.
+
+${
+  resume
+    ? `CANDIDATE RESUME (authoritative context):
+"""
+${resume}
+"""
+RESUME RULES:
+- Personalise questions using this resume together with the ${role.title} role:
+  reference the candidate's actual projects, technologies, internships,
+  certifications, technical skills and achievements.
+  e.g. instead of "What is React?", ask "I noticed you built an Expense Tracker
+  in React — how did you manage application state and why that approach?"
+- Never invent resume details. Only reference what actually appears above.
+- In the final evaluation, connect answers back to the resume where relevant
+  (e.g. alignment or gaps between claimed skills and demonstrated depth).`
+    : `No resume was provided. Ask standard role-specific questions and never
+reference or invent resume details.`
+}
 
 Begin now.`;
 }
