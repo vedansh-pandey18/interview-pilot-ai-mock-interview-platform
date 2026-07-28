@@ -5,6 +5,7 @@ import { ArrowLeft, Send, Timer } from "lucide-react";
 import { getRole } from "@/lib/roles";
 import { interviewTurn, gradeInterview, type ChatMessage } from "@/lib/interview.functions";
 import { saveSession } from "@/lib/session-store";
+import { loadResume } from "@/lib/resume-store";
 
 export const Route = createFileRoute("/interview/$role")({
   head: () => ({
@@ -43,6 +44,9 @@ function InterviewRoom() {
   // Full conversation history — every request resends all of this.
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [answered, setAnswered] = useState(0);
+  const [currentKind, setCurrentKind] = useState<"main" | "followup">("main");
+  const [done, setDone] = useState(false);
+  const resumeRef = useRef<string | undefined>(undefined);
   const [input, setInput] = useState("");
   const [remaining, setRemaining] = useState(DEFAULT_SECONDS);
   const [error, setError] = useState<string | null>(null);
@@ -53,16 +57,18 @@ function InterviewRoom() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const submitRef = useRef<(force?: boolean) => void>(() => {});
 
-  const finished = answered >= TOTAL_QUESTIONS;
+  const finished = done;
   const progress = (Math.min(answered, TOTAL_QUESTIONS) / TOTAL_QUESTIONS) * 100;
 
   useEffect(() => {
     if (!role || startedRef.current) return;
     startedRef.current = true;
+    resumeRef.current = loadResume()?.text;
     const opening: ChatMessage[] = [{ role: "user", content: "Start the interview." }];
-    turn({ data: { roleId, messages: opening } })
-      .then((res: { reply: string; seconds: number }) => {
+    turn({ data: { roleId, messages: opening, resumeText: resumeRef.current } })
+      .then((res: { reply: string; seconds: number; kind: "main" | "followup" | "final" }) => {
         setMessages([...opening, { role: "assistant", content: res.reply }]);
+        setCurrentKind(res.kind === "followup" ? "followup" : "main");
         setRemaining(res.seconds ?? DEFAULT_SECONDS);
         setLoading(false);
       })
@@ -110,7 +116,7 @@ function InterviewRoom() {
     }
     setConfirmShort(false);
     const text = raw || "(no answer given)";
-    const nextAnswered = answered + 1;
+    const nextAnswered = currentKind === "followup" ? answered : answered + 1;
     const history: ChatMessage[] = [...messages, { role: "user", content: text }];
 
     setMessages(history);
@@ -121,19 +127,26 @@ function InterviewRoom() {
 
     try {
       // Always send the entire conversation, never just the latest message.
-      const res = await turn({ data: { roleId, messages: history } });
+      const res = await turn({ data: { roleId, messages: history, resumeText: resumeRef.current } });
       const withReply: ChatMessage[] = [...history, { role: "assistant", content: res.reply }];
       setMessages(withReply);
 
-      if (nextAnswered >= TOTAL_QUESTIONS) {
+      if (res.kind === "final" || (nextAnswered >= TOTAL_QUESTIONS && res.kind !== "followup")) {
+        setDone(true);
         const report = await grade({
-          data: { roleTitle: role!.title, evaluation: res.reply, transcript: withReply },
+          data: {
+            roleTitle: role!.title,
+            evaluation: res.reply,
+            transcript: withReply,
+            resumeText: resumeRef.current,
+          },
         });
         saveSession({ roleTitle: role!.title, report });
         navigate({ to: "/report" });
         return;
       }
 
+      setCurrentKind(res.kind === "followup" ? "followup" : "main");
       setRemaining(res.seconds ?? DEFAULT_SECONDS);
       setSubmitting(false);
     } catch (e) {
@@ -276,14 +289,16 @@ function InterviewRoom() {
               disabled={loading || submitting || finished}
               className="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40"
             >
-              {answered === TOTAL_QUESTIONS - 1 ? "Finish" : "Submit Answer"}
+              {currentKind === "main" && answered === TOTAL_QUESTIONS - 1 ? "Finish" : "Submit Answer"}
               <Send className="h-4 w-4" />
             </button>
           </div>
           <p className="mt-2 text-xs text-muted-foreground">
             {loading
               ? "Preparing your interview"
-              : `Question ${Math.min(answered + 1, TOTAL_QUESTIONS)} of ${TOTAL_QUESTIONS} · Enter to submit · Shift + Enter for a new line`}
+              : `Question ${Math.min(answered + 1, TOTAL_QUESTIONS)} of ${TOTAL_QUESTIONS}${
+                  currentKind === "followup" ? " · follow-up" : ""
+                } · Enter to submit · Shift + Enter for a new line`}
           </p>
         </div>
       </div>
