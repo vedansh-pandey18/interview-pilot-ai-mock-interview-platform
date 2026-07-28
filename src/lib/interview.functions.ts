@@ -7,6 +7,7 @@ export type ChatMessage = { role: "user" | "assistant"; content: string };
 
 const TurnInput = z.object({
   roleId: z.string().min(1),
+  resumeText: z.string().max(20000).optional(),
   messages: z
     .array(
       z.object({
@@ -25,17 +26,28 @@ export const interviewTurn = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => TurnInput.parse(data))
   .handler(async ({ data }) => {
     const reply = await callGatewayText([
-      { role: "system", content: buildSystemPrompt(data.roleId) },
+      { role: "system", content: buildSystemPrompt(data.roleId, data.resumeText) },
       ...data.messages,
     ]);
     const tag = /<<\s*TYPE\s*:\s*([AB])\s*>>/i.exec(reply);
-    const clean = reply.replace(/<<\s*TYPE\s*:\s*[AB]\s*>>/gi, "").trim();
+    const kindTag = /<<\s*Q\s*:\s*(MAIN|FOLLOWUP)\s*>>/i.exec(reply);
+    const clean = reply
+      .replace(/<<\s*TYPE\s*:\s*[AB]\s*>>/gi, "")
+      .replace(/<<\s*Q\s*:\s*(?:MAIN|FOLLOWUP)\s*>>/gi, "")
+      .trim();
     const questionType: "A" | "B" = (tag?.[1]?.toUpperCase() as "A" | "B") ?? inferType(clean);
+    const isFinal = !tag && !kindTag && /FINAL EVALUATION/i.test(clean);
+    const kind: "main" | "followup" | "final" = isFinal
+      ? "final"
+      : kindTag?.[1]?.toUpperCase() === "FOLLOWUP"
+        ? "followup"
+        : "main";
     return {
       reply: clean,
       questionType,
+      kind,
       // Type A: conceptual/behavioural (3 min). Type B: coding/SQL (8 min).
-      seconds: questionType === "B" ? 480 : 180,
+      seconds: kind === "followup" ? 90 : questionType === "B" ? 480 : 180,
     };
   });
 
@@ -49,6 +61,7 @@ function inferType(text: string): "A" | "B" {
 const ReportInput = z.object({
   roleTitle: z.string().min(1),
   evaluation: z.string().min(1),
+  resumeText: z.string().max(20000).optional(),
   transcript: z
     .array(
       z.object({
@@ -82,6 +95,7 @@ export const gradeInterview = createServerFn({ method: "POST" })
     const transcript = data.transcript
       .map((m) => `${m.role === "user" ? "CANDIDATE" : "INTERVIEWER"}: ${m.content}`)
       .join("\n\n");
+    const resume = (data.resumeText ?? "").trim().slice(0, 12000);
 
     const report = await callGatewayJson<InterviewReport>([
       {
@@ -98,11 +112,18 @@ export const gradeInterview = createServerFn({ method: "POST" })
           "summary is a two-sentence encouraging overview. " +
           "modelAnswers MUST contain one entry for EVERY question whose score equals the MINIMUM score across the 5 questions — " +
           "if several questions tie for the lowest score, include a model answer for each of them, in question order. " +
-          "Write a strong model answer for any tied question the evaluation did not cover.",
+          "Write a strong model answer for any tied question the evaluation did not cover. " +
+          (resume
+            ? "A candidate resume is provided: where relevant, connect feedback to resume facts (alignment or gaps). " +
+              "Never invent resume details not present in the resume text."
+            : "No resume was provided: never reference or invent resume details."),
       },
       {
         role: "user",
-        content: `Role: ${data.roleTitle}\n\nFULL INTERVIEW TRANSCRIPT:\n${transcript}\n\nFINAL EVALUATION:\n${data.evaluation}`,
+        content:
+          `Role: ${data.roleTitle}\n\n` +
+          (resume ? `CANDIDATE RESUME:\n"""\n${resume}\n"""\n\n` : "") +
+          `FULL INTERVIEW TRANSCRIPT:\n${transcript}\n\nFINAL EVALUATION:\n${data.evaluation}`,
       },
     ]);
 

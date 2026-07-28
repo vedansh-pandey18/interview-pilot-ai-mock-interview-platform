@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as ReportRouteImport } from './routes/report'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as StartRoleRouteImport } from './routes/start.$role'
 import { Route as InterviewRoleRouteImport } from './routes/interview.$role'
 
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
@@ -29,6 +30,11 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const StartRoleRoute = StartRoleRouteImport.update({
+  id: '/start/$role',
+  path: '/start/$role',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const InterviewRoleRoute = InterviewRoleRouteImport.update({
   id: '/interview/$role',
   path: '/interview/$role',
@@ -40,12 +46,14 @@ export interface FileRoutesByFullPath {
   '/report': typeof ReportRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/interview/$role': typeof InterviewRoleRoute
+  '/start/$role': typeof StartRoleRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/report': typeof ReportRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/interview/$role': typeof InterviewRoleRoute
+  '/start/$role': typeof StartRoleRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -53,13 +61,25 @@ export interface FileRoutesById {
   '/report': typeof ReportRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/interview/$role': typeof InterviewRoleRoute
+  '/start/$role': typeof StartRoleRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/report' | '/sitemap.xml' | '/interview/$role'
+  fullPaths:
+    | '/'
+    | '/report'
+    | '/sitemap.xml'
+    | '/interview/$role'
+    | '/start/$role'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/report' | '/sitemap.xml' | '/interview/$role'
-  id: '__root__' | '/' | '/report' | '/sitemap.xml' | '/interview/$role'
+  to: '/' | '/report' | '/sitemap.xml' | '/interview/$role' | '/start/$role'
+  id:
+    | '__root__'
+    | '/'
+    | '/report'
+    | '/sitemap.xml'
+    | '/interview/$role'
+    | '/start/$role'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -67,6 +87,7 @@ export interface RootRouteChildren {
   ReportRoute: typeof ReportRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   InterviewRoleRoute: typeof InterviewRoleRoute
+  StartRoleRoute: typeof StartRoleRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -92,6 +113,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/start/$role': {
+      id: '/start/$role'
+      path: '/start/$role'
+      fullPath: '/start/$role'
+      preLoaderRoute: typeof StartRoleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/interview/$role': {
       id: '/interview/$role'
       path: '/interview/$role'
@@ -107,6 +135,7 @@ const rootRouteChildren: RootRouteChildren = {
   ReportRoute: ReportRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   InterviewRoleRoute: InterviewRoleRoute,
+  StartRoleRoute: StartRoleRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
