@@ -73,7 +73,7 @@ function Index() {
           {ROLES.map((role) => (
             <Link
               key={role.id}
-              to="/interview/$role"
+              to="/start/$role"
               params={{ role: role.id }}
               className="group flex flex-col rounded-xl border border-border bg-card p-6 shadow-panel transition-all hover:-translate-y-1 hover:border-navy/30 hover:shadow-lift"
             >
