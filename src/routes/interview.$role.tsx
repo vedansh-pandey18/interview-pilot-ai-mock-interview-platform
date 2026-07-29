@@ -5,6 +5,7 @@ import { ArrowLeft, Mic, MicOff, Send, Square, Timer } from "lucide-react";
 import { getRole } from "@/lib/roles";
 import { interviewTurn, gradeInterview, type ChatMessage } from "@/lib/interview.functions";
 import { saveSession } from "@/lib/session-store";
+import { addHistoryEntry } from "@/lib/history-store";
 import { loadResume } from "@/lib/resume-store";
 import { useSpeechRecognition } from "@/hooks/use-speech-recognition";
 
@@ -184,6 +185,7 @@ function InterviewRoom() {
           },
         });
         saveSession({ roleTitle: role!.title, report });
+        addHistoryEntry({ roleId: role!.id, roleTitle: role!.title, report });
         navigate({ to: "/report" });
         return;
       }
