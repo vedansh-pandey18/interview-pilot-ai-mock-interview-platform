@@ -1,11 +1,12 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Send, Timer } from "lucide-react";
+import { ArrowLeft, Mic, MicOff, Send, Square, Timer } from "lucide-react";
 import { getRole } from "@/lib/roles";
 import { interviewTurn, gradeInterview, type ChatMessage } from "@/lib/interview.functions";
 import { saveSession } from "@/lib/session-store";
 import { loadResume } from "@/lib/resume-store";
+import { useSpeechRecognition } from "@/hooks/use-speech-recognition";
 
 export const Route = createFileRoute("/interview/$role")({
   head: () => ({
@@ -56,6 +57,45 @@ function InterviewRoom() {
   const startedRef = useRef(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const submitRef = useRef<(force?: boolean) => void>(() => {});
+  const voiceBaseRef = useRef("");
+  const silenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stopVoiceRef = useRef<() => void>(() => {});
+
+  const armSilenceTimer = () => {
+    if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
+    silenceTimerRef.current = setTimeout(() => stopVoiceRef.current(), 6000);
+  };
+
+  const {
+    supported: voiceSupported,
+    listening,
+    error: voiceError,
+    start: startVoice,
+    stop: stopVoice,
+    clearError: clearVoiceError,
+  } = useSpeechRecognition((text, isFinal) => {
+    armSilenceTimer();
+    const base = voiceBaseRef.current;
+    const joined = base ? `${base.replace(/\s+$/, "")} ${text.trim()}` : text.trim();
+    if (isFinal) voiceBaseRef.current = joined;
+    setInput(joined);
+  });
+
+  stopVoiceRef.current = () => {
+    if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
+    stopVoice();
+  };
+
+  function toggleVoice() {
+    if (listening) {
+      stopVoiceRef.current();
+      return;
+    }
+    clearVoiceError();
+    voiceBaseRef.current = input;
+    startVoice();
+    armSilenceTimer();
+  }
 
   const finished = done;
   const progress = (Math.min(answered, TOTAL_QUESTIONS) / TOTAL_QUESTIONS) * 100;
@@ -115,12 +155,14 @@ function InterviewRoom() {
       return;
     }
     setConfirmShort(false);
+    stopVoiceRef.current();
     const text = raw || "(no answer given)";
     const nextAnswered = currentKind === "followup" ? answered : answered + 1;
     const history: ChatMessage[] = [...messages, { role: "user", content: text }];
 
     setMessages(history);
     setInput("");
+    voiceBaseRef.current = "";
     setAnswered(nextAnswered);
     setSubmitting(true);
     setError(null);
@@ -266,11 +308,17 @@ function InterviewRoom() {
               </button>
             </div>
           )}
+          {(voiceError || (!voiceSupported && !loading)) && (
+            <p className="mb-2 text-xs text-muted-foreground">
+              {voiceError ?? "Voice input is not supported in this browser."}
+            </p>
+          )}
           <div className="flex items-end gap-3">
             <textarea
               value={input}
               onChange={(e) => {
                 setInput(e.target.value);
+                voiceBaseRef.current = e.target.value;
                 if (confirmShort) setConfirmShort(false);
               }}
               onKeyDown={(e) => {
@@ -285,6 +333,32 @@ function InterviewRoom() {
               className="flex-1 resize-none rounded-lg border border-input bg-background px-4 py-3 text-sm leading-relaxed text-foreground outline-none transition-shadow placeholder:text-muted-foreground focus:ring-2 focus:ring-ring/40 disabled:opacity-50"
             />
             <button
+              type="button"
+              onClick={toggleVoice}
+              disabled={!voiceSupported || loading || submitting || finished}
+              aria-label={listening ? "Stop recording" : "Start voice input"}
+              title={
+                voiceSupported
+                  ? listening
+                    ? "Stop recording"
+                    : "Answer with your voice"
+                  : "Voice input is not supported in this browser."
+              }
+              className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border transition-colors disabled:opacity-40 ${
+                listening
+                  ? "border-destructive/40 bg-destructive/10 text-destructive"
+                  : "border-input bg-background text-foreground hover:bg-secondary"
+              }`}
+            >
+              {!voiceSupported ? (
+                <MicOff className="h-4 w-4" />
+              ) : listening ? (
+                <Square className="h-4 w-4 fill-current" />
+              ) : (
+                <Mic className="h-4 w-4" />
+              )}
+            </button>
+            <button
               onClick={() => void submitAnswer()}
               disabled={loading || submitting || finished}
               className="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40"
@@ -294,7 +368,12 @@ function InterviewRoom() {
             </button>
           </div>
           <p className="mt-2 text-xs text-muted-foreground">
-            {loading
+            {listening ? (
+              <span className="inline-flex items-center gap-2 text-destructive">
+                <span className="h-2 w-2 animate-pulse rounded-full bg-destructive" />
+                Listening… speak your answer, then press Submit.
+              </span>
+            ) : loading
               ? "Preparing your interview"
               : `Question ${Math.min(answered + 1, TOTAL_QUESTIONS)} of ${TOTAL_QUESTIONS}${
                   currentKind === "followup" ? " · follow-up" : ""
