@@ -2,8 +2,12 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { CheckCircle2, AlertTriangle, Sparkle } from "lucide-react";
 import { loadSession, type StoredSession } from "@/lib/session-store";
+import { entryToReport, getHistoryEntry } from "@/lib/history-store";
 
 export const Route = createFileRoute("/report")({
+  validateSearch: (search: Record<string, unknown>) => ({
+    id: typeof search.id === "string" ? search.id : undefined,
+  }),
   head: () => ({
     meta: [
       { title: "Your Report Card — InterviewPilot" },
@@ -24,10 +28,16 @@ export const Route = createFileRoute("/report")({
 
 function ReportPage() {
   const [session, setSession] = useState<StoredSession | null | undefined>(undefined);
+  const { id } = Route.useSearch();
 
   useEffect(() => {
+    if (id) {
+      const entry = getHistoryEntry(id);
+      setSession(entry ? { roleTitle: entry.roleTitle, report: entryToReport(entry) } : null);
+      return;
+    }
     setSession(loadSession());
-  }, []);
+  }, [id]);
 
   if (session === undefined) {
     return <main className="min-h-screen bg-background" />;
@@ -41,12 +51,20 @@ function ReportPage() {
           <p className="mt-2 text-sm text-muted-foreground">
             Complete a mock interview to see your report card.
           </p>
-          <Link
-            to="/"
-            className="mt-6 inline-flex rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground"
-          >
-            Start an interview
-          </Link>
+          <div className="mt-6 flex justify-center gap-3">
+            <Link
+              to="/"
+              className="inline-flex rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground"
+            >
+              Start an interview
+            </Link>
+            <Link
+              to="/dashboard"
+              className="inline-flex rounded-lg border border-border px-5 py-2.5 text-sm font-semibold text-foreground"
+            >
+              View dashboard
+            </Link>
+          </div>
         </div>
       </main>
     );
@@ -155,12 +173,18 @@ function ReportPage() {
             </div>
           ))}
         </div>
-        <div className="mt-8 flex justify-center">
+        <div className="mt-8 flex justify-center gap-3">
           <Link
             to="/"
             className="rounded-lg bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
           >
             Practise another role
+          </Link>
+          <Link
+            to="/dashboard"
+            className="rounded-lg border border-border px-6 py-3 text-sm font-semibold text-foreground transition-colors hover:bg-secondary"
+          >
+            Dashboard
           </Link>
         </div>
       </section>

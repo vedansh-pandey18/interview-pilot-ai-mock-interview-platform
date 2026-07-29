@@ -32,10 +32,16 @@ function Index() {
   return (
     <main className="min-h-screen bg-background">
       <header className="bg-navy text-navy-foreground">
-        <div className="mx-auto max-w-5xl px-6 py-5">
+        <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-5">
           <span className="font-display text-lg font-semibold tracking-tight">
             Interview<span className="text-gold">Pilot</span>
           </span>
+          <Link
+            to="/dashboard"
+            className="text-sm font-semibold text-navy-foreground/80 transition-colors hover:text-gold"
+          >
+            Dashboard
+          </Link>
         </div>
       </header>
 
