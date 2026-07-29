@@ -15,7 +15,7 @@ export const Route = createFileRoute("/")({
       {
         property: "og:description",
         content:
-          "Pick a role, answer five timed interview questions, and get a scored report card.",
+          "Pick a role, answer five timed interview questions, and get a scored report card with strengths, weaknesses and a model answer.",
       },
     ],
   }),
