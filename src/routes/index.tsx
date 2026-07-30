@@ -1,6 +1,9 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import { ArrowRight, Clock3, ClipboardCheck, MessagesSquare } from "lucide-react";
 import { ROLES } from "@/lib/roles";
+import { supabase } from "@/integrations/supabase/client";
+import { useQueryClient } from "@tanstack/react-query";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -29,6 +32,25 @@ const STEPS = [
 ];
 
 function Index() {
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => setSignedIn(!!data.session));
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      setSignedIn(!!session);
+    });
+    return () => sub.subscription.unsubscribe();
+  }, []);
+
+  async function handleSignOut() {
+    await queryClient.cancelQueries();
+    queryClient.clear();
+    await supabase.auth.signOut();
+    navigate({ to: "/auth", replace: true });
+  }
+
   return (
     <main className="min-h-screen bg-background">
       <header className="bg-navy text-navy-foreground">
@@ -36,12 +58,32 @@ function Index() {
           <span className="font-display text-lg font-semibold tracking-tight">
             Interview<span className="text-gold">Pilot</span>
           </span>
-          <Link
-            to="/dashboard"
-            className="text-sm font-semibold text-navy-foreground/80 transition-colors hover:text-gold"
-          >
-            Dashboard
-          </Link>
+          <nav className="flex items-center gap-5">
+            {signedIn === false ? (
+              <Link
+                to="/auth"
+                className="text-sm font-semibold text-navy-foreground/80 transition-colors hover:text-gold"
+              >
+                Sign in
+              </Link>
+            ) : signedIn ? (
+              <>
+                <Link
+                  to="/dashboard"
+                  className="text-sm font-semibold text-navy-foreground/80 transition-colors hover:text-gold"
+                >
+                  Dashboard
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => void handleSignOut()}
+                  className="text-sm font-semibold text-navy-foreground/60 transition-colors hover:text-gold"
+                >
+                  Sign out
+                </button>
+              </>
+            ) : null}
+          </nav>
         </div>
       </header>
 
