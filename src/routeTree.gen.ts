@@ -10,25 +10,15 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
-import { Route as ReportRouteImport } from './routes/report'
-import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as StartRoleRouteImport } from './routes/start.$role'
-import { Route as InterviewRoleRouteImport } from './routes/interview.$role'
+import { Route as AuthenticatedReportRouteImport } from './routes/_authenticated/report'
+import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
+import { Route as AuthenticatedStartRoleRouteImport } from './routes/_authenticated/start.$role'
+import { Route as AuthenticatedInterviewRoleRouteImport } from './routes/_authenticated/interview.$role'
 
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   id: '/sitemap.xml',
   path: '/sitemap.xml',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ReportRoute = ReportRouteImport.update({
-  id: '/report',
-  path: '/report',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DashboardRoute = DashboardRouteImport.update({
-  id: '/dashboard',
-  path: '/dashboard',
   getParentRoute: () => rootRouteImport,
 } as any)
 const IndexRoute = IndexRouteImport.update({
@@ -36,76 +26,87 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const StartRoleRoute = StartRoleRouteImport.update({
-  id: '/start/$role',
+const AuthenticatedReportRoute = AuthenticatedReportRouteImport.update({
+  id: '/_authenticated/report',
+  path: '/report',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
+  id: '/_authenticated/dashboard',
+  path: '/dashboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedStartRoleRoute = AuthenticatedStartRoleRouteImport.update({
+  id: '/_authenticated/start/$role',
   path: '/start/$role',
   getParentRoute: () => rootRouteImport,
 } as any)
-const InterviewRoleRoute = InterviewRoleRouteImport.update({
-  id: '/interview/$role',
-  path: '/interview/$role',
-  getParentRoute: () => rootRouteImport,
-} as any)
+const AuthenticatedInterviewRoleRoute =
+  AuthenticatedInterviewRoleRouteImport.update({
+    id: '/_authenticated/interview/$role',
+    path: '/interview/$role',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/dashboard': typeof DashboardRoute
-  '/report': typeof ReportRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
-  '/interview/$role': typeof InterviewRoleRoute
-  '/start/$role': typeof StartRoleRoute
+  '/dashboard': typeof AuthenticatedDashboardRoute
+  '/report': typeof AuthenticatedReportRoute
+  '/interview/$role': typeof AuthenticatedInterviewRoleRoute
+  '/start/$role': typeof AuthenticatedStartRoleRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/dashboard': typeof DashboardRoute
-  '/report': typeof ReportRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
-  '/interview/$role': typeof InterviewRoleRoute
-  '/start/$role': typeof StartRoleRoute
+  '/dashboard': typeof AuthenticatedDashboardRoute
+  '/report': typeof AuthenticatedReportRoute
+  '/interview/$role': typeof AuthenticatedInterviewRoleRoute
+  '/start/$role': typeof AuthenticatedStartRoleRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/dashboard': typeof DashboardRoute
-  '/report': typeof ReportRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
-  '/interview/$role': typeof InterviewRoleRoute
-  '/start/$role': typeof StartRoleRoute
+  '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
+  '/_authenticated/report': typeof AuthenticatedReportRoute
+  '/_authenticated/interview/$role': typeof AuthenticatedInterviewRoleRoute
+  '/_authenticated/start/$role': typeof AuthenticatedStartRoleRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/sitemap.xml'
     | '/dashboard'
     | '/report'
-    | '/sitemap.xml'
     | '/interview/$role'
     | '/start/$role'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/sitemap.xml'
     | '/dashboard'
     | '/report'
-    | '/sitemap.xml'
     | '/interview/$role'
     | '/start/$role'
   id:
     | '__root__'
     | '/'
-    | '/dashboard'
-    | '/report'
     | '/sitemap.xml'
-    | '/interview/$role'
-    | '/start/$role'
+    | '/_authenticated/dashboard'
+    | '/_authenticated/report'
+    | '/_authenticated/interview/$role'
+    | '/_authenticated/start/$role'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  DashboardRoute: typeof DashboardRoute
-  ReportRoute: typeof ReportRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
-  InterviewRoleRoute: typeof InterviewRoleRoute
-  StartRoleRoute: typeof StartRoleRoute
+  AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
+  AuthenticatedReportRoute: typeof AuthenticatedReportRoute
+  AuthenticatedInterviewRoleRoute: typeof AuthenticatedInterviewRoleRoute
+  AuthenticatedStartRoleRoute: typeof AuthenticatedStartRoleRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -117,20 +118,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SitemapDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/report': {
-      id: '/report'
-      path: '/report'
-      fullPath: '/report'
-      preLoaderRoute: typeof ReportRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/dashboard': {
-      id: '/dashboard'
-      path: '/dashboard'
-      fullPath: '/dashboard'
-      preLoaderRoute: typeof DashboardRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/': {
       id: '/'
       path: '/'
@@ -138,18 +125,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/start/$role': {
-      id: '/start/$role'
-      path: '/start/$role'
-      fullPath: '/start/$role'
-      preLoaderRoute: typeof StartRoleRouteImport
+    '/_authenticated/report': {
+      id: '/_authenticated/report'
+      path: '/report'
+      fullPath: '/report'
+      preLoaderRoute: typeof AuthenticatedReportRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/interview/$role': {
-      id: '/interview/$role'
+    '/_authenticated/dashboard': {
+      id: '/_authenticated/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof AuthenticatedDashboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/start/$role': {
+      id: '/_authenticated/start/$role'
+      path: '/start/$role'
+      fullPath: '/start/$role'
+      preLoaderRoute: typeof AuthenticatedStartRoleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/interview/$role': {
+      id: '/_authenticated/interview/$role'
       path: '/interview/$role'
       fullPath: '/interview/$role'
-      preLoaderRoute: typeof InterviewRoleRouteImport
+      preLoaderRoute: typeof AuthenticatedInterviewRoleRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -157,22 +158,12 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  DashboardRoute: DashboardRoute,
-  ReportRoute: ReportRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
-  InterviewRoleRoute: InterviewRoleRoute,
-  StartRoleRoute: StartRoleRoute,
+  AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
+  AuthenticatedReportRoute: AuthenticatedReportRoute,
+  AuthenticatedInterviewRoleRoute: AuthenticatedInterviewRoleRoute,
+  AuthenticatedStartRoleRoute: AuthenticatedStartRoleRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}

@@ -9,7 +9,7 @@ import { addHistoryEntry } from "@/lib/history-store";
 import { loadResume } from "@/lib/resume-store";
 import { useSpeechRecognition } from "@/hooks/use-speech-recognition";
 
-export const Route = createFileRoute("/interview/$role")({
+export const Route = createFileRoute("/_authenticated/interview/$role")({
   head: () => ({
     meta: [
       { title: "Interview Room — InterviewPilot" },

@@ -4,7 +4,7 @@ import { CheckCircle2, AlertTriangle, Sparkle } from "lucide-react";
 import { loadSession, type StoredSession } from "@/lib/session-store";
 import { entryToReport, getHistoryEntry } from "@/lib/history-store";
 
-export const Route = createFileRoute("/report")({
+export const Route = createFileRoute("/_authenticated/report")({
   validateSearch: (search: Record<string, unknown>) => ({
     id: typeof search.id === "string" ? search.id : undefined,
   }),

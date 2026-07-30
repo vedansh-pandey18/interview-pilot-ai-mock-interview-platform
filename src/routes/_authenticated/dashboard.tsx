@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, LineChart, Target, TrendingUp } from "lucide-react";
 import { computeAnalytics, loadHistory, type HistoryEntry } from "@/lib/history-store";
 
-export const Route = createFileRoute("/dashboard")({
+export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
     meta: [
       { title: "Interview Dashboard — InterviewPilot" },
