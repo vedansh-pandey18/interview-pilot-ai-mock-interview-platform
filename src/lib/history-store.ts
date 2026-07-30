@@ -1,4 +1,4 @@
-import type { InterviewReport } from "./interview.functions";
+import type { ChatMessage, InterviewReport } from "./interview.functions";
 
 export type HistoryEntry = {
   id: string;
@@ -12,61 +12,10 @@ export type HistoryEntry = {
   weaknesses: string[];
   modelAnswers: { question: string; answer: string }[];
   summary: string;
+  /** Full transcript, kept for future replay/analysis features. */
+  conversationHistory?: ChatMessage[];
+  durationSeconds?: number;
 };
-
-const KEY = "interviewpilot.history";
-
-function read(): HistoryEntry[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = window.localStorage.getItem(KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as HistoryEntry[]) : [];
-  } catch {
-    return [];
-  }
-}
-
-export function loadHistory(): HistoryEntry[] {
-  return read().sort((a, b) => b.date.localeCompare(a.date));
-}
-
-export function getHistoryEntry(id: string): HistoryEntry | null {
-  return read().find((e) => e.id === id) ?? null;
-}
-
-/** Persists a finished interview. Resume text is never stored. */
-export function addHistoryEntry(input: {
-  roleId: string;
-  roleTitle: string;
-  report: InterviewReport;
-}): HistoryEntry {
-  const entry: HistoryEntry = {
-    id:
-      typeof crypto !== "undefined" && "randomUUID" in crypto
-        ? crypto.randomUUID()
-        : `${Date.now()}-${Math.random().toString(16).slice(2)}`,
-    date: new Date().toISOString(),
-    roleId: input.roleId,
-    roleTitle: input.roleTitle,
-    overallScore: Math.round(input.report.overallScore ?? 0),
-    perQuestion: input.report.perQuestion ?? [],
-    strengths: input.report.strengths ?? [],
-    weaknesses: input.report.weaknesses ?? [],
-    modelAnswers:
-      input.report.modelAnswers ?? (input.report.modelAnswer ? [input.report.modelAnswer] : []),
-    summary: input.report.summary ?? "",
-  };
-  if (typeof window !== "undefined") {
-    try {
-      window.localStorage.setItem(KEY, JSON.stringify([entry, ...read()].slice(0, 100)));
-    } catch {
-      /* storage full or unavailable — history is best-effort */
-    }
-  }
-  return entry;
-}
 
 export function entryToReport(entry: HistoryEntry): InterviewReport {
   return {
