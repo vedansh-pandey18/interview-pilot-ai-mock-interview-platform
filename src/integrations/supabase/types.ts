@@ -14,7 +14,57 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      interviews: {
+        Row: {
+          conversation_history: Json
+          created_at: string
+          id: string
+          interview_duration: number
+          interview_report: Json
+          model_answers: Json
+          overall_score: number
+          question_scores: Json
+          role: string
+          role_title: string | null
+          strengths: Json
+          updated_at: string
+          user_id: string
+          weaknesses: Json
+        }
+        Insert: {
+          conversation_history?: Json
+          created_at?: string
+          id?: string
+          interview_duration?: number
+          interview_report?: Json
+          model_answers?: Json
+          overall_score?: number
+          question_scores?: Json
+          role: string
+          role_title?: string | null
+          strengths?: Json
+          updated_at?: string
+          user_id: string
+          weaknesses?: Json
+        }
+        Update: {
+          conversation_history?: Json
+          created_at?: string
+          id?: string
+          interview_duration?: number
+          interview_report?: Json
+          model_answers?: Json
+          overall_score?: number
+          question_scores?: Json
+          role?: string
+          role_title?: string | null
+          strengths?: Json
+          updated_at?: string
+          user_id?: string
+          weaknesses?: Json
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never

@@ -5,7 +5,7 @@ import { getRole } from "@/lib/roles";
 import { extractResumeText } from "@/lib/resume-extract";
 import { clearResume, saveResume } from "@/lib/resume-store";
 
-export const Route = createFileRoute("/start/$role")({
+export const Route = createFileRoute("/_authenticated/start/$role")({
   head: () => ({
     meta: [
       { title: "Upload Your Resume — InterviewPilot" },

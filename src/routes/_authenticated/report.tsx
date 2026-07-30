@@ -2,9 +2,10 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { CheckCircle2, AlertTriangle, Sparkle } from "lucide-react";
 import { loadSession, type StoredSession } from "@/lib/session-store";
-import { entryToReport, getHistoryEntry } from "@/lib/history-store";
+import { entryToReport } from "@/lib/history-store";
+import { getInterview } from "@/lib/interviews.service";
 
-export const Route = createFileRoute("/report")({
+export const Route = createFileRoute("/_authenticated/report")({
   validateSearch: (search: Record<string, unknown>) => ({
     id: typeof search.id === "string" ? search.id : undefined,
   }),
@@ -28,28 +29,47 @@ export const Route = createFileRoute("/report")({
 
 function ReportPage() {
   const [session, setSession] = useState<StoredSession | null | undefined>(undefined);
+  const [error, setError] = useState<string | null>(null);
   const { id } = Route.useSearch();
 
   useEffect(() => {
+    let cancelled = false;
     if (id) {
-      const entry = getHistoryEntry(id);
-      setSession(entry ? { roleTitle: entry.roleTitle, report: entryToReport(entry) } : null);
-      return;
+      setSession(undefined);
+      getInterview(id)
+        .then((entry) => {
+          if (cancelled) return;
+          setSession(
+            entry ? { roleTitle: entry.roleTitle, report: entryToReport(entry) } : null,
+          );
+        })
+        .catch((e: Error) => {
+          if (cancelled) return;
+          setError(e.message);
+          setSession(null);
+        });
+      return () => {
+        cancelled = true;
+      };
     }
     setSession(loadSession());
   }, [id]);
 
   if (session === undefined) {
-    return <main className="min-h-screen bg-background" />;
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-background">
+        <p className="animate-pulse text-sm text-muted-foreground">Loading your report…</p>
+      </main>
+    );
   }
 
   if (!session) {
     return (
       <main className="flex min-h-screen items-center justify-center px-6">
         <div className="text-center">
-          <h1 className="text-2xl font-semibold">No report yet</h1>
+          <h1 className="text-2xl font-semibold">{error ? "Couldn't load this report" : "No report yet"}</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            Complete a mock interview to see your report card.
+            {error ?? "Complete a mock interview to see your report card."}
           </p>
           <div className="mt-6 flex justify-center gap-3">
             <Link
