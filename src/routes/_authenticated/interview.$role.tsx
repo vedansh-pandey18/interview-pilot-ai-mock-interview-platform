@@ -5,7 +5,7 @@ import { ArrowLeft, Mic, MicOff, Send, Square, Timer } from "lucide-react";
 import { getRole } from "@/lib/roles";
 import { interviewTurn, gradeInterview, type ChatMessage } from "@/lib/interview.functions";
 import { saveSession } from "@/lib/session-store";
-import { addHistoryEntry } from "@/lib/history-store";
+import { saveInterview } from "@/lib/interviews.service";
 import { loadResume } from "@/lib/resume-store";
 import { useSpeechRecognition } from "@/hooks/use-speech-recognition";
 
@@ -56,6 +56,7 @@ function InterviewRoom() {
   const [submitting, setSubmitting] = useState(false);
   const [confirmShort, setConfirmShort] = useState(false);
   const startedRef = useRef(false);
+  const startedAtRef = useRef<number>(Date.now());
   const scrollRef = useRef<HTMLDivElement>(null);
   const submitRef = useRef<(force?: boolean) => void>(() => {});
   const voiceBaseRef = useRef("");
@@ -185,7 +186,18 @@ function InterviewRoom() {
           },
         });
         saveSession({ roleTitle: role!.title, report });
-        addHistoryEntry({ roleId: role!.id, roleTitle: role!.title, report });
+        try {
+          await saveInterview({
+            roleId: role!.id,
+            roleTitle: role!.title,
+            report,
+            conversation: withReply,
+            durationSeconds: Math.round((Date.now() - startedAtRef.current) / 1000),
+          });
+        } catch (saveError) {
+          // The report is still shown from the session — saving is best-effort.
+          console.error(saveError);
+        }
         navigate({ to: "/report" });
         return;
       }
