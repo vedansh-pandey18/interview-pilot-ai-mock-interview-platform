@@ -1,7 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, LineChart, Target, TrendingUp } from "lucide-react";
-import { computeAnalytics, loadHistory, type HistoryEntry } from "@/lib/history-store";
+import { computeAnalytics, type HistoryEntry } from "@/lib/history-store";
+import { deleteInterview, listInterviews } from "@/lib/interviews.service";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
@@ -40,13 +41,40 @@ function formatDate(iso: string) {
 
 function DashboardPage() {
   const [history, setHistory] = useState<HistoryEntry[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<string | null>(null);
   const [role, setRole] = useState("all");
   const [from, setFrom] = useState("");
   const [band, setBand] = useState<string>("all");
 
   useEffect(() => {
-    setHistory(loadHistory());
+    let cancelled = false;
+    listInterviews()
+      .then((rows) => {
+        if (!cancelled) setHistory(rows);
+      })
+      .catch((e: Error) => {
+        if (cancelled) return;
+        setError(e.message);
+        setHistory([]);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
+
+  async function handleDelete(id: string) {
+    setDeleting(id);
+    setError(null);
+    try {
+      await deleteInterview(id);
+      setHistory((prev) => (prev ?? []).filter((h) => h.id !== id));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setDeleting(null);
+    }
+  }
 
   const roles = useMemo(
     () => Array.from(new Set((history ?? []).map((h) => h.roleTitle))),
@@ -65,7 +93,12 @@ function DashboardPage() {
 
   const stats = useMemo(() => computeAnalytics(history ?? []), [history]);
 
-  if (history === null) return <main className="min-h-screen bg-background" />;
+  if (history === null)
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-background">
+        <p className="animate-pulse text-sm text-muted-foreground">Loading your interviews…</p>
+      </main>
+    );
 
   return (
     <main className="min-h-screen bg-background pb-20">
@@ -88,6 +121,14 @@ function DashboardPage() {
           <h1 className="mt-3 text-3xl font-semibold sm:text-4xl">Interview dashboard</h1>
         </div>
       </header>
+
+      {error && (
+        <div className="mx-auto mt-6 max-w-5xl px-6">
+          <p className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-foreground">
+            {error}
+          </p>
+        </div>
+      )}
 
       {history.length === 0 ? (
         <section className="mx-auto max-w-3xl px-6 py-24 text-center">
@@ -235,14 +276,24 @@ function DashboardPage() {
                         style={{ width: `${Math.min(100, Math.max(0, h.overallScore))}%` }}
                       />
                     </div>
-                    <Link
-                      to="/report"
-                      search={{ id: h.id }}
-                      className="mt-5 inline-flex items-center gap-2 self-start text-sm font-semibold text-primary"
-                    >
-                      View report
-                      <ArrowRight className="h-4 w-4" />
-                    </Link>
+                    <div className="mt-5 flex items-center justify-between gap-4">
+                      <Link
+                        to="/report"
+                        search={{ id: h.id }}
+                        className="inline-flex items-center gap-2 text-sm font-semibold text-primary"
+                      >
+                        View report
+                        <ArrowRight className="h-4 w-4" />
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => void handleDelete(h.id)}
+                        disabled={deleting === h.id}
+                        className="text-xs font-semibold text-muted-foreground transition-colors hover:text-destructive disabled:opacity-50"
+                      >
+                        {deleting === h.id ? "Deleting…" : "Delete"}
+                      </button>
+                    </div>
                   </article>
                 ))}
               </div>
