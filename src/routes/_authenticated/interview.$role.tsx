@@ -228,6 +228,11 @@ function InterviewRoom() {
           </Link>
           <span className="truncate font-display text-xs font-semibold sm:text-sm">
             {role.title} interview
+            {mode === "realistic" && (
+              <span className="ml-2 rounded-full bg-navy-soft px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-gold">
+                Realistic
+              </span>
+            )}
           </span>
           <span
             className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-mono text-sm ${
