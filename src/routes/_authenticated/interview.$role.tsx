@@ -7,6 +7,7 @@ import { interviewTurn, gradeInterview, type ChatMessage } from "@/lib/interview
 import { saveSession } from "@/lib/session-store";
 import { saveInterview } from "@/lib/interviews.service";
 import { loadResume } from "@/lib/resume-store";
+import { loadMode, type InterviewMode } from "@/lib/mode-store";
 import { useSpeechRecognition } from "@/hooks/use-speech-recognition";
 
 export const Route = createFileRoute("/_authenticated/interview/$role")({
@@ -49,6 +50,7 @@ function InterviewRoom() {
   const [currentKind, setCurrentKind] = useState<"main" | "followup">("main");
   const [done, setDone] = useState(false);
   const resumeRef = useRef<string | undefined>(undefined);
+  const [mode, setMode] = useState<InterviewMode>("standard");
   const [input, setInput] = useState("");
   const [remaining, setRemaining] = useState(DEFAULT_SECONDS);
   const [error, setError] = useState<string | null>(null);
@@ -106,6 +108,7 @@ function InterviewRoom() {
     if (!role || startedRef.current) return;
     startedRef.current = true;
     resumeRef.current = loadResume()?.text;
+    setMode(loadMode());
     const opening: ChatMessage[] = [{ role: "user", content: "Start the interview." }];
     turn({ data: { roleId, messages: opening, resumeText: resumeRef.current } })
       .then((res: { reply: string; seconds: number; kind: "main" | "followup" | "final" }) => {
@@ -225,6 +228,11 @@ function InterviewRoom() {
           </Link>
           <span className="truncate font-display text-xs font-semibold sm:text-sm">
             {role.title} interview
+            {mode === "realistic" && (
+              <span className="ml-2 rounded-full bg-navy-soft px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-gold">
+                Realistic
+              </span>
+            )}
           </span>
           <span
             className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-mono text-sm ${

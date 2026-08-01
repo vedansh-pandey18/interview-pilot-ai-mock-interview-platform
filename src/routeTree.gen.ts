@@ -16,6 +16,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedReportRouteImport } from './routes/_authenticated/report'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedStartRoleRouteImport } from './routes/_authenticated/start.$role'
+import { Route as AuthenticatedModeRoleRouteImport } from './routes/_authenticated/mode.$role'
 import { Route as AuthenticatedInterviewRoleRouteImport } from './routes/_authenticated/interview.$role'
 
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
@@ -52,6 +53,11 @@ const AuthenticatedStartRoleRoute = AuthenticatedStartRoleRouteImport.update({
   path: '/start/$role',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedModeRoleRoute = AuthenticatedModeRoleRouteImport.update({
+  id: '/mode/$role',
+  path: '/mode/$role',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedInterviewRoleRoute =
   AuthenticatedInterviewRoleRouteImport.update({
     id: '/interview/$role',
@@ -66,6 +72,7 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/report': typeof AuthenticatedReportRoute
   '/interview/$role': typeof AuthenticatedInterviewRoleRoute
+  '/mode/$role': typeof AuthenticatedModeRoleRoute
   '/start/$role': typeof AuthenticatedStartRoleRoute
 }
 export interface FileRoutesByTo {
@@ -75,6 +82,7 @@ export interface FileRoutesByTo {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/report': typeof AuthenticatedReportRoute
   '/interview/$role': typeof AuthenticatedInterviewRoleRoute
+  '/mode/$role': typeof AuthenticatedModeRoleRoute
   '/start/$role': typeof AuthenticatedStartRoleRoute
 }
 export interface FileRoutesById {
@@ -86,6 +94,7 @@ export interface FileRoutesById {
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/report': typeof AuthenticatedReportRoute
   '/_authenticated/interview/$role': typeof AuthenticatedInterviewRoleRoute
+  '/_authenticated/mode/$role': typeof AuthenticatedModeRoleRoute
   '/_authenticated/start/$role': typeof AuthenticatedStartRoleRoute
 }
 export interface FileRouteTypes {
@@ -97,6 +106,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/report'
     | '/interview/$role'
+    | '/mode/$role'
     | '/start/$role'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -106,6 +116,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/report'
     | '/interview/$role'
+    | '/mode/$role'
     | '/start/$role'
   id:
     | '__root__'
@@ -116,6 +127,7 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard'
     | '/_authenticated/report'
     | '/_authenticated/interview/$role'
+    | '/_authenticated/mode/$role'
     | '/_authenticated/start/$role'
   fileRoutesById: FileRoutesById
 }
@@ -177,6 +189,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedStartRoleRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/mode/$role': {
+      id: '/_authenticated/mode/$role'
+      path: '/mode/$role'
+      fullPath: '/mode/$role'
+      preLoaderRoute: typeof AuthenticatedModeRoleRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/interview/$role': {
       id: '/_authenticated/interview/$role'
       path: '/interview/$role'
@@ -191,6 +210,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedReportRoute: typeof AuthenticatedReportRoute
   AuthenticatedInterviewRoleRoute: typeof AuthenticatedInterviewRoleRoute
+  AuthenticatedModeRoleRoute: typeof AuthenticatedModeRoleRoute
   AuthenticatedStartRoleRoute: typeof AuthenticatedStartRoleRoute
 }
 
@@ -198,6 +218,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedReportRoute: AuthenticatedReportRoute,
   AuthenticatedInterviewRoleRoute: AuthenticatedInterviewRoleRoute,
+  AuthenticatedModeRoleRoute: AuthenticatedModeRoleRoute,
   AuthenticatedStartRoleRoute: AuthenticatedStartRoleRoute,
 }
 
