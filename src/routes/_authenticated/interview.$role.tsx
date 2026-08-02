@@ -11,7 +11,8 @@ import { loadMode, type InterviewMode } from "@/lib/mode-store";
 import { useSpeechRecognition } from "@/hooks/use-speech-recognition";
 import { useMediaStream } from "@/hooks/use-media-stream";
 import { PermissionGate } from "@/components/interview/permission-gate";
-import { RealisticStage } from "@/components/interview/realistic-stage";
+import { InterviewerPanel, CandidatePanel } from "@/components/interview/realistic-stage";
+import { QuestionPanel } from "@/components/interview/question-panel";
 import { SpokenAnswerPanel, CodeAnswerPanel } from "@/components/interview/spoken-answer";
 
 export const Route = createFileRoute("/_authenticated/interview/$role")({
@@ -63,6 +64,7 @@ function InterviewRoom() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [confirmShort, setConfirmShort] = useState(false);
+  const [asking, setAsking] = useState(false);
   const startedRef = useRef(false);
   const startedAtRef = useRef<number>(Date.now());
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -170,6 +172,15 @@ function InterviewRoom() {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
   }, [messages, submitting]);
 
+  // Presentation only: briefly reflect "asking question" when a new AI turn lands.
+  const lastMessage = messages[messages.length - 1];
+  useEffect(() => {
+    if (!lastMessage || lastMessage.role !== "assistant") return;
+    setAsking(true);
+    const t = setTimeout(() => setAsking(false), 1600);
+    return () => clearTimeout(t);
+  }, [lastMessage]);
+
   if (!role) {
     return (
       <main className="flex min-h-screen items-center justify-center px-6">
@@ -197,10 +208,23 @@ function InterviewRoom() {
   }
 
   const interviewerStatus = submitting
-    ? "Asking question"
-    : listening
-      ? "Listening"
-      : "Waiting for response";
+    ? "Processing response"
+    : loading || asking
+      ? "Asking question"
+      : listening
+        ? "Listening"
+        : "Waiting for response";
+
+  const currentQuestion =
+    [...messages].reverse().find((m) => m.role === "assistant")?.content ?? "";
+  const timeLabel = loading || finished ? "--:--" : formatTime(remaining);
+  const submitLabel =
+    currentKind === "main" && answered === TOTAL_QUESTIONS - 1 ? "Finish" : "Submit Answer";
+  const progressLabel = loading
+    ? "Preparing your interview"
+    : `Question ${Math.min(answered + 1, TOTAL_QUESTIONS)} of ${TOTAL_QUESTIONS}${
+        currentKind === "followup" ? " · follow-up" : ""
+      }`;
 
   async function submitAnswer(force = false) {
     if (loading || submitting || finished) return;
