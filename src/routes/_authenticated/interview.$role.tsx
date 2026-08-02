@@ -295,6 +295,8 @@ function InterviewRoom() {
         </div>
       </header>
 
+      {realistic && <RealisticStage stream={mediaStream} status={interviewerStatus} />}
+
       <div
         ref={scrollRef}
         className="mx-auto w-full max-w-3xl min-h-0 flex-1 overflow-y-auto px-6 py-8"
