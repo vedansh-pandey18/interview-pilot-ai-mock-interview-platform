@@ -9,6 +9,9 @@ import { saveInterview } from "@/lib/interviews.service";
 import { loadResume } from "@/lib/resume-store";
 import { loadMode, type InterviewMode } from "@/lib/mode-store";
 import { useSpeechRecognition } from "@/hooks/use-speech-recognition";
+import { useMediaStream } from "@/hooks/use-media-stream";
+import { PermissionGate } from "@/components/interview/permission-gate";
+import { RealisticStage } from "@/components/interview/realistic-stage";
 
 export const Route = createFileRoute("/_authenticated/interview/$role")({
   head: () => ({
@@ -51,6 +54,7 @@ function InterviewRoom() {
   const [done, setDone] = useState(false);
   const resumeRef = useRef<string | undefined>(undefined);
   const [mode, setMode] = useState<InterviewMode>("standard");
+  const [modeLoaded, setModeLoaded] = useState(false);
   const [input, setInput] = useState("");
   const [remaining, setRemaining] = useState(DEFAULT_SECONDS);
   const [error, setError] = useState<string | null>(null);
@@ -64,6 +68,14 @@ function InterviewRoom() {
   const voiceBaseRef = useRef("");
   const silenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const stopVoiceRef = useRef<() => void>(() => {});
+  const {
+    stream: mediaStream,
+    granted: mediaGranted,
+    requesting: mediaRequesting,
+    errors: mediaErrors,
+    request: requestMedia,
+    stopAll: stopMedia,
+  } = useMediaStream();
 
   const armSilenceTimer = () => {
     if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
@@ -105,10 +117,16 @@ function InterviewRoom() {
   const progress = (Math.min(answered, TOTAL_QUESTIONS) / TOTAL_QUESTIONS) * 100;
 
   useEffect(() => {
-    if (!role || startedRef.current) return;
-    startedRef.current = true;
+    if (!role) return;
     resumeRef.current = loadResume()?.text;
     setMode(loadMode());
+    setModeLoaded(true);
+  }, [role]);
+
+  useEffect(() => {
+    if (!role || !modeLoaded || startedRef.current) return;
+    if (mode === "realistic" && !mediaGranted) return;
+    startedRef.current = true;
     const opening: ChatMessage[] = [{ role: "user", content: "Start the interview." }];
     turn({ data: { roleId, messages: opening, resumeText: resumeRef.current } })
       .then((res: { reply: string; seconds: number; kind: "main" | "followup" | "final" }) => {
@@ -121,7 +139,12 @@ function InterviewRoom() {
         setError(e.message);
         setLoading(false);
       });
-  }, [role, roleId, turn]);
+  }, [role, roleId, turn, modeLoaded, mode, mediaGranted]);
+
+  // Release camera/mic as soon as the interview is over.
+  useEffect(() => {
+    if (finished) stopMedia();
+  }, [finished, stopMedia]);
 
   useEffect(() => {
     if (loading || submitting || finished) return;
@@ -151,6 +174,25 @@ function InterviewRoom() {
       </main>
     );
   }
+
+  const realistic = mode === "realistic";
+
+  if (realistic && !mediaGranted && !finished) {
+    return (
+      <PermissionGate
+        roleTitle={role.title}
+        requesting={mediaRequesting}
+        errors={mediaErrors}
+        onEnable={() => void requestMedia()}
+      />
+    );
+  }
+
+  const interviewerStatus = submitting
+    ? "Asking question"
+    : listening
+      ? "Listening"
+      : "Waiting for response";
 
   async function submitAnswer(force = false) {
     if (loading || submitting || finished) return;
@@ -252,6 +294,8 @@ function InterviewRoom() {
           />
         </div>
       </header>
+
+      {realistic && <RealisticStage stream={mediaStream} status={interviewerStatus} />}
 
       <div
         ref={scrollRef}
