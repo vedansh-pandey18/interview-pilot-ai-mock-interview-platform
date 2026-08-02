@@ -12,6 +12,7 @@ import { useSpeechRecognition } from "@/hooks/use-speech-recognition";
 import { useMediaStream } from "@/hooks/use-media-stream";
 import { PermissionGate } from "@/components/interview/permission-gate";
 import { RealisticStage } from "@/components/interview/realistic-stage";
+import { SpokenAnswerPanel, CodeAnswerPanel } from "@/components/interview/spoken-answer";
 
 export const Route = createFileRoute("/_authenticated/interview/$role")({
   head: () => ({
@@ -51,6 +52,7 @@ function InterviewRoom() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [answered, setAnswered] = useState(0);
   const [currentKind, setCurrentKind] = useState<"main" | "followup">("main");
+  const [questionType, setQuestionType] = useState<"A" | "B">("A");
   const [done, setDone] = useState(false);
   const resumeRef = useRef<string | undefined>(undefined);
   const [mode, setMode] = useState<InterviewMode>("standard");
@@ -129,9 +131,15 @@ function InterviewRoom() {
     startedRef.current = true;
     const opening: ChatMessage[] = [{ role: "user", content: "Start the interview." }];
     turn({ data: { roleId, messages: opening, resumeText: resumeRef.current } })
-      .then((res: { reply: string; seconds: number; kind: "main" | "followup" | "final" }) => {
+      .then((res: {
+        reply: string;
+        seconds: number;
+        kind: "main" | "followup" | "final";
+        questionType: "A" | "B";
+      }) => {
         setMessages([...opening, { role: "assistant", content: res.reply }]);
         setCurrentKind(res.kind === "followup" ? "followup" : "main");
+        setQuestionType(res.questionType ?? "A");
         setRemaining(res.seconds ?? DEFAULT_SECONDS);
         setLoading(false);
       })
@@ -248,6 +256,7 @@ function InterviewRoom() {
       }
 
       setCurrentKind(res.kind === "followup" ? "followup" : "main");
+      setQuestionType(res.questionType ?? "A");
       setRemaining(res.seconds ?? DEFAULT_SECONDS);
       setSubmitting(false);
     } catch (e) {
@@ -379,6 +388,42 @@ function InterviewRoom() {
               {voiceError ?? "Voice input is not supported in this browser."}
             </p>
           )}
+          {realistic ? (
+            questionType === "B" ? (
+              <CodeAnswerPanel
+                value={input}
+                onChange={(v) => {
+                  setInput(v);
+                  voiceBaseRef.current = v;
+                  if (confirmShort) setConfirmShort(false);
+                }}
+                disabled={loading || submitting || finished}
+                listening={listening}
+                supported={voiceSupported}
+                onToggleMic={toggleVoice}
+                onSubmit={() => void submitAnswer()}
+                submitLabel={
+                  currentKind === "main" && answered === TOTAL_QUESTIONS - 1
+                    ? "Finish"
+                    : "Submit Answer"
+                }
+              />
+            ) : (
+              <SpokenAnswerPanel
+                transcript={input}
+                listening={listening}
+                supported={voiceSupported}
+                disabled={loading || submitting || finished}
+                onToggleMic={toggleVoice}
+                onSubmit={() => void submitAnswer()}
+                submitLabel={
+                  currentKind === "main" && answered === TOTAL_QUESTIONS - 1
+                    ? "Finish"
+                    : "Submit Answer"
+                }
+              />
+            )
+          ) : (
           <div className="flex items-end gap-3">
             <textarea
               value={input}
@@ -433,6 +478,7 @@ function InterviewRoom() {
               <Send className="h-4 w-4" />
             </button>
           </div>
+          )}
           <p className="mt-2 text-xs text-muted-foreground">
             {listening ? (
               <span className="inline-flex items-center gap-2 text-destructive">
