@@ -176,6 +176,7 @@ function InterviewRoom() {
   }
 
   async function submitAnswer(force = false) {
+    void 0;
     if (loading || submitting || finished) return;
     const raw = input.trim();
     if (!force && raw.length < 20) {
