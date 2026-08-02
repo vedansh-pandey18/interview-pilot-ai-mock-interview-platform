@@ -328,8 +328,96 @@ function InterviewRoom() {
         </div>
       </header>
 
-      {realistic && <RealisticStage stream={mediaStream} status={interviewerStatus} />}
+      {realistic ? (
+        <div className="mx-auto flex w-full max-w-6xl min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-4 sm:gap-4 sm:px-6">
+          <div className="grid shrink-0 grid-cols-2 gap-3 sm:gap-4">
+            <div className="h-[22vh] min-h-[130px] max-h-[240px]">
+              <InterviewerPanel status={interviewerStatus} />
+            </div>
+            <div className="h-[22vh] min-h-[130px] max-h-[240px]">
+              <CandidatePanel stream={mediaStream} />
+            </div>
+          </div>
 
+          <div className="grid min-h-0 flex-1 gap-3 sm:gap-4 lg:grid-cols-2">
+            <QuestionPanel
+              questionNumber={Math.min(answered + 1, TOTAL_QUESTIONS)}
+              total={TOTAL_QUESTIONS}
+              questionType={questionType}
+              isFollowUp={currentKind === "followup"}
+              question={currentQuestion}
+              timeLabel={timeLabel}
+              loading={loading}
+            />
+
+            <section className="flex min-h-0 flex-col gap-3 overflow-y-auto rounded-xl border border-border bg-card p-5 shadow-panel">
+              {error && (
+                <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-foreground">
+                  {error}
+                </div>
+              )}
+              {submitting && (
+                <p className="text-xs text-muted-foreground">
+                  {finished ? "Building your report…" : "The interviewer is reviewing your answer…"}
+                </p>
+              )}
+              {confirmShort && (
+                <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-secondary px-4 py-3 text-sm text-foreground">
+                  <span className="flex-1">
+                    Your answer is very short. Do you want to submit it anyway?
+                  </span>
+                  <button
+                    onClick={() => void submitAnswer(true)}
+                    className="rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground"
+                  >
+                    Submit anyway
+                  </button>
+                  <button
+                    onClick={() => setConfirmShort(false)}
+                    className="rounded-md border border-border px-3 py-1.5 text-xs font-semibold text-foreground"
+                  >
+                    Keep editing
+                  </button>
+                </div>
+              )}
+              {(voiceError || (!voiceSupported && !loading)) && (
+                <p className="text-xs text-muted-foreground">
+                  {voiceError ?? "Voice input is not supported in this browser."}
+                </p>
+              )}
+              {questionType === "B" ? (
+                <CodeAnswerPanel
+                  value={input}
+                  onChange={(v) => {
+                    setInput(v);
+                    voiceBaseRef.current = v;
+                    if (confirmShort) setConfirmShort(false);
+                  }}
+                  disabled={loading || submitting || finished}
+                  listening={listening}
+                  supported={voiceSupported}
+                  onToggleMic={toggleVoice}
+                  onSubmit={() => void submitAnswer()}
+                  submitLabel={submitLabel}
+                />
+              ) : (
+                <SpokenAnswerPanel
+                  transcript={input}
+                  listening={listening}
+                  supported={voiceSupported}
+                  disabled={loading || submitting || finished}
+                  onToggleMic={toggleVoice}
+                  onSubmit={() => void submitAnswer()}
+                  submitLabel={submitLabel}
+                />
+              )}
+            </section>
+          </div>
+
+          <p className="shrink-0 text-center text-xs text-muted-foreground">{progressLabel}</p>
+        </div>
+      ) : (
+      <>
       <div
         ref={scrollRef}
         className="mx-auto w-full max-w-3xl min-h-0 flex-1 overflow-y-auto px-6 py-8"
