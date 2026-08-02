@@ -388,6 +388,42 @@ function InterviewRoom() {
               {voiceError ?? "Voice input is not supported in this browser."}
             </p>
           )}
+          {realistic ? (
+            questionType === "B" ? (
+              <CodeAnswerPanel
+                value={input}
+                onChange={(v) => {
+                  setInput(v);
+                  voiceBaseRef.current = v;
+                  if (confirmShort) setConfirmShort(false);
+                }}
+                disabled={loading || submitting || finished}
+                listening={listening}
+                supported={voiceSupported}
+                onToggleMic={toggleVoice}
+                onSubmit={() => void submitAnswer()}
+                submitLabel={
+                  currentKind === "main" && answered === TOTAL_QUESTIONS - 1
+                    ? "Finish"
+                    : "Submit Answer"
+                }
+              />
+            ) : (
+              <SpokenAnswerPanel
+                transcript={input}
+                listening={listening}
+                supported={voiceSupported}
+                disabled={loading || submitting || finished}
+                onToggleMic={toggleVoice}
+                onSubmit={() => void submitAnswer()}
+                submitLabel={
+                  currentKind === "main" && answered === TOTAL_QUESTIONS - 1
+                    ? "Finish"
+                    : "Submit Answer"
+                }
+              />
+            )
+          ) : (
           <div className="flex items-end gap-3">
             <textarea
               value={input}
@@ -442,6 +478,7 @@ function InterviewRoom() {
               <Send className="h-4 w-4" />
             </button>
           </div>
+          )}
           <p className="mt-2 text-xs text-muted-foreground">
             {listening ? (
               <span className="inline-flex items-center gap-2 text-destructive">
