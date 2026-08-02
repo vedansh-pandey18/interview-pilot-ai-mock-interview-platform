@@ -12,6 +12,7 @@ import { useSpeechRecognition } from "@/hooks/use-speech-recognition";
 import { useMediaStream } from "@/hooks/use-media-stream";
 import { PermissionGate } from "@/components/interview/permission-gate";
 import { RealisticStage } from "@/components/interview/realistic-stage";
+import { SpokenAnswerPanel, CodeAnswerPanel } from "@/components/interview/spoken-answer";
 
 export const Route = createFileRoute("/_authenticated/interview/$role")({
   head: () => ({
@@ -51,6 +52,7 @@ function InterviewRoom() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [answered, setAnswered] = useState(0);
   const [currentKind, setCurrentKind] = useState<"main" | "followup">("main");
+  const [questionType, setQuestionType] = useState<"A" | "B">("A");
   const [done, setDone] = useState(false);
   const resumeRef = useRef<string | undefined>(undefined);
   const [mode, setMode] = useState<InterviewMode>("standard");
@@ -129,9 +131,15 @@ function InterviewRoom() {
     startedRef.current = true;
     const opening: ChatMessage[] = [{ role: "user", content: "Start the interview." }];
     turn({ data: { roleId, messages: opening, resumeText: resumeRef.current } })
-      .then((res: { reply: string; seconds: number; kind: "main" | "followup" | "final" }) => {
+      .then((res: {
+        reply: string;
+        seconds: number;
+        kind: "main" | "followup" | "final";
+        questionType: "A" | "B";
+      }) => {
         setMessages([...opening, { role: "assistant", content: res.reply }]);
         setCurrentKind(res.kind === "followup" ? "followup" : "main");
+        setQuestionType(res.questionType ?? "A");
         setRemaining(res.seconds ?? DEFAULT_SECONDS);
         setLoading(false);
       })
@@ -248,6 +256,7 @@ function InterviewRoom() {
       }
 
       setCurrentKind(res.kind === "followup" ? "followup" : "main");
+      setQuestionType(res.questionType ?? "A");
       setRemaining(res.seconds ?? DEFAULT_SECONDS);
       setSubmitting(false);
     } catch (e) {
