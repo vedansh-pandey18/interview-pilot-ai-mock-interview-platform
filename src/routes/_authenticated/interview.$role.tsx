@@ -175,6 +175,25 @@ function InterviewRoom() {
     );
   }
 
+  const realistic = mode === "realistic";
+
+  if (realistic && !mediaGranted && !finished) {
+    return (
+      <PermissionGate
+        roleTitle={role.title}
+        requesting={mediaRequesting}
+        errors={mediaErrors}
+        onEnable={() => void requestMedia()}
+      />
+    );
+  }
+
+  const interviewerStatus = submitting
+    ? "Asking question"
+    : listening
+      ? "Listening"
+      : "Waiting for response";
+
   async function submitAnswer(force = false) {
     if (loading || submitting || finished) return;
     const raw = input.trim();
