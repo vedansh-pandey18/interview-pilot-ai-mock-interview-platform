@@ -61,7 +61,7 @@ export function CandidatePanel({ stream }: { stream: MediaStream | null }) {
         autoPlay
         playsInline
         muted
-        className="h-full w-full scale-x-[-1] object-cover"
+        className="h-full w-full scale-x-[-1] object-contain"
       />
       <span className="absolute bottom-2 left-2 inline-flex items-center gap-1.5 rounded-full bg-navy/80 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-navy-foreground">
         <Video className="h-3 w-3" /> You

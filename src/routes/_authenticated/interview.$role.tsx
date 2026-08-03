@@ -329,12 +329,12 @@ function InterviewRoom() {
       </header>
 
       {realistic ? (
-        <div className="mx-auto flex w-full max-w-6xl min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-4 sm:gap-4 sm:px-6">
-          <div className="grid shrink-0 grid-cols-2 gap-3 sm:gap-4">
-            <div className="h-[22vh] min-h-[130px] max-h-[240px]">
+        <div className="mx-auto flex w-full max-w-6xl min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-4 sm:gap-4 sm:px-6 lg:overflow-hidden">
+          <div className="grid shrink-0 grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
+            <div className="h-[30vh] min-h-[180px] sm:h-[38vh] lg:h-[52vh] lg:min-h-[320px]">
               <InterviewerPanel status={interviewerStatus} />
             </div>
-            <div className="h-[22vh] min-h-[130px] max-h-[240px]">
+            <div className="h-[30vh] min-h-[180px] sm:h-[38vh] lg:h-[52vh] lg:min-h-[320px]">
               <CandidatePanel stream={mediaStream} />
             </div>
           </div>
