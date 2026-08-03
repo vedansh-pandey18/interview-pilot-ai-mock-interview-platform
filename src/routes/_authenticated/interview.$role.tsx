@@ -331,15 +331,15 @@ function InterviewRoom() {
       {realistic ? (
         <div className="mx-auto flex w-full max-w-6xl min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-4 sm:gap-4 sm:px-6 lg:overflow-hidden">
           <div className="grid shrink-0 grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
-            <div className="h-[30vh] min-h-[180px] sm:h-[38vh] lg:h-[52vh] lg:min-h-[320px]">
+            <div className="h-[26vh] min-h-[160px] sm:h-[30vh] lg:h-[36vh] lg:min-h-[220px] lg:max-h-[340px]">
               <InterviewerPanel status={interviewerStatus} />
             </div>
-            <div className="h-[30vh] min-h-[180px] sm:h-[38vh] lg:h-[52vh] lg:min-h-[320px]">
+            <div className="h-[26vh] min-h-[160px] sm:h-[30vh] lg:h-[36vh] lg:min-h-[220px] lg:max-h-[340px]">
               <CandidatePanel stream={mediaStream} />
             </div>
           </div>
 
-          <div className="grid min-h-0 flex-1 gap-3 sm:gap-4 lg:grid-cols-2">
+          <div className="grid min-h-0 flex-1 gap-3 sm:gap-4 lg:grid-cols-2 lg:min-h-[340px]">
             <QuestionPanel
               questionNumber={Math.min(answered + 1, TOTAL_QUESTIONS)}
               total={TOTAL_QUESTIONS}
@@ -350,7 +350,7 @@ function InterviewRoom() {
               loading={loading}
             />
 
-            <section className="flex min-h-0 flex-col gap-3 overflow-y-auto rounded-xl border border-border bg-card p-5 shadow-panel">
+            <section className="flex min-h-[260px] flex-col gap-3 overflow-y-auto rounded-xl border border-border bg-card p-5 shadow-panel lg:min-h-0">
               {error && (
                 <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-foreground">
                   {error}
