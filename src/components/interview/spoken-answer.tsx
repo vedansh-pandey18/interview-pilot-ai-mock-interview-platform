@@ -82,6 +82,7 @@ export function CodeAnswerPanel({
   onToggleMic,
   onSubmit,
   submitLabel,
+  fill,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -91,9 +92,10 @@ export function CodeAnswerPanel({
   onToggleMic: () => void;
   onSubmit: () => void;
   submitLabel: string;
+  fill?: boolean;
 }) {
   return (
-    <div className="space-y-3">
+    <div className={fill ? "flex min-h-0 flex-1 flex-col gap-3" : "space-y-3"}>
       <div className="flex items-center justify-between gap-3">
         <span className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
           <Code2 className="h-4 w-4" /> Coding question · keyboard enabled
@@ -116,15 +118,17 @@ export function CodeAnswerPanel({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         disabled={disabled}
-        rows={8}
+        rows={fill ? 6 : 8}
         spellCheck={false}
         placeholder="Write your code here…"
-        className="w-full resize-y rounded-lg border border-input bg-navy px-4 py-3 font-mono text-sm leading-relaxed text-navy-foreground outline-none transition-shadow placeholder:text-navy-foreground/50 focus:ring-2 focus:ring-ring/40 disabled:opacity-50"
+        className={`w-full rounded-lg border border-input bg-navy px-4 py-3 font-mono text-sm leading-relaxed text-navy-foreground outline-none transition-shadow placeholder:text-navy-foreground/50 focus:ring-2 focus:ring-ring/40 disabled:opacity-50 ${
+          fill ? "min-h-[160px] flex-1 resize-none overflow-y-auto" : "resize-y"
+        }`}
       />
       <button
         onClick={onSubmit}
         disabled={disabled}
-        className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40"
+        className="inline-flex h-11 w-full shrink-0 items-center justify-center gap-2 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40"
       >
         {submitLabel}
         <Send className="h-4 w-4" />
