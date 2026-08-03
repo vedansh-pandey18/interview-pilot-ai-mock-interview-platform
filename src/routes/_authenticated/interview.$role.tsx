@@ -388,6 +388,7 @@ function InterviewRoom() {
               {questionType === "B" ? (
                 <CodeAnswerPanel
                   value={input}
+                  fill
                   onChange={(v) => {
                     setInput(v);
                     voiceBaseRef.current = v;
