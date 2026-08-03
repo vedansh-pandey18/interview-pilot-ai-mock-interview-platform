@@ -18,7 +18,7 @@ export function QuestionPanel({
   loading: boolean;
 }) {
   return (
-    <section className="flex h-full min-h-0 flex-col overflow-hidden rounded-xl border border-border border-l-4 border-l-gold bg-card p-5 shadow-panel">
+    <section className="flex h-full min-h-[240px] flex-col overflow-hidden rounded-xl border border-border border-l-4 border-l-gold bg-card p-5 shadow-panel lg:min-h-0">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
           Question
