@@ -18,7 +18,7 @@ export function QuestionPanel({
   loading: boolean;
 }) {
   return (
-    <section className="flex h-full min-h-[240px] flex-col overflow-hidden rounded-xl border border-border border-l-4 border-l-gold bg-card p-5 shadow-panel lg:min-h-0">
+    <section className="flex h-full min-h-[200px] flex-col overflow-hidden rounded-xl border border-border border-l-4 border-l-gold bg-card p-4 shadow-panel sm:p-5 lg:min-h-0">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
           Question
@@ -42,13 +42,13 @@ export function QuestionPanel({
         )}
       </div>
 
-      <div className="mt-4 min-h-0 flex-1 overflow-y-auto pr-1">
+      <div className="mt-3 min-h-0 flex-1 overflow-y-auto pr-1">
         {loading ? (
           <p className="animate-pulse text-sm text-muted-foreground">
             Your interviewer is preparing questions…
           </p>
         ) : (
-          <p className="whitespace-pre-wrap text-base leading-relaxed text-card-foreground sm:text-lg">
+          <p className="whitespace-pre-wrap text-[15px] leading-relaxed text-card-foreground lg:text-base">
             {question}
           </p>
         )}
