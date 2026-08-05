@@ -128,7 +128,7 @@ export function CodeAnswerPanel({
         spellCheck={false}
         placeholder="Write your code here…"
         className={`w-full rounded-lg border border-input bg-navy px-4 py-3 font-mono text-sm leading-relaxed text-navy-foreground outline-none transition-shadow placeholder:text-navy-foreground/50 focus:ring-2 focus:ring-ring/40 disabled:opacity-50 ${
-          fill ? "min-h-[160px] flex-1 resize-none overflow-y-auto" : "resize-y"
+          fill ? "min-h-[120px] flex-1 resize-none overflow-y-auto" : "resize-y"
         }`}
       />
       <button
