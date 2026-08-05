@@ -8,6 +8,7 @@ export function SpokenAnswerPanel({
   onToggleMic,
   onSubmit,
   submitLabel,
+  fill,
 }: {
   transcript: string;
   listening: boolean;
@@ -16,10 +17,11 @@ export function SpokenAnswerPanel({
   onToggleMic: () => void;
   onSubmit: () => void;
   submitLabel: string;
+  fill?: boolean;
 }) {
   return (
-    <div className="space-y-3">
-      <div className="flex items-center gap-3 rounded-lg border border-border bg-secondary/60 px-4 py-3">
+    <div className={fill ? "flex min-h-0 flex-1 flex-col gap-3" : "space-y-3"}>
+      <div className="flex shrink-0 items-center gap-3 rounded-lg border border-border bg-secondary/60 px-4 py-3">
         <button
           type="button"
           onClick={onToggleMic}
@@ -50,7 +52,11 @@ export function SpokenAnswerPanel({
         )}
       </div>
 
-      <div className="min-h-20 rounded-lg border border-border bg-background px-4 py-3 text-sm leading-relaxed text-foreground">
+      <div
+        className={`min-h-20 rounded-lg border border-border bg-background px-4 py-3 text-sm leading-relaxed text-foreground ${
+          fill ? "min-h-[96px] flex-1 overflow-y-auto" : ""
+        }`}
+      >
         <span className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
           Live transcript
         </span>
@@ -64,7 +70,7 @@ export function SpokenAnswerPanel({
       <button
         onClick={onSubmit}
         disabled={disabled}
-        className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40"
+        className="inline-flex h-11 w-full shrink-0 items-center justify-center gap-2 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40"
       >
         {submitLabel}
         <Send className="h-4 w-4" />
