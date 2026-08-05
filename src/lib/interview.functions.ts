@@ -105,6 +105,9 @@ export const gradeInterview = createServerFn({ method: "POST" })
           '{"overallScore":number,"summary":string,"perQuestion":[{"question":string,"score":number,"feedback":string}],' +
           '"strengths":[string],"weaknesses":[string],"modelAnswers":[{"question":string,"answer":string}]}. ' +
           "perQuestion MUST contain exactly one entry for EACH of the 5 interview questions that were asked, in order — never fewer. " +
+          "The transcript may also contain FOLLOW-UP / clarification questions. Follow-ups are NOT main questions: never score them " +
+          "separately and never output more than 5 entries. Instead, fold a follow-up and its answer into the score and feedback of the " +
+          "MAIN question it belongs to (the most recent main question before it). " +
           "Copy the content faithfully from the evaluation. If the evaluation omits a question, derive its score and one-line " +
           "justification from the full transcript provided. " +
           "strengths MUST contain exactly 2 items and weaknesses MUST contain exactly 2 items. " +
