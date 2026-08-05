@@ -52,6 +52,9 @@ function InterviewRoom() {
   // Full conversation history — every request resends all of this.
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [answered, setAnswered] = useState(0);
+  // Number of MAIN interview questions asked so far (1..5). Follow-ups never
+  // increment this — the "Question X of 5" label is derived only from it.
+  const [mainAsked, setMainAsked] = useState(0);
   const [currentKind, setCurrentKind] = useState<"main" | "followup">("main");
   const [questionType, setQuestionType] = useState<"A" | "B">("A");
   const [done, setDone] = useState(false);
@@ -141,6 +144,7 @@ function InterviewRoom() {
       }) => {
         setMessages([...opening, { role: "assistant", content: res.reply }]);
         setCurrentKind(res.kind === "followup" ? "followup" : "main");
+        if (res.kind !== "followup") setMainAsked((n) => Math.min(n + 1, TOTAL_QUESTIONS));
         setQuestionType(res.questionType ?? "A");
         setRemaining(res.seconds ?? DEFAULT_SECONDS);
         setLoading(false);
@@ -280,6 +284,7 @@ function InterviewRoom() {
       }
 
       setCurrentKind(res.kind === "followup" ? "followup" : "main");
+      if (res.kind !== "followup") setMainAsked((n) => Math.min(n + 1, TOTAL_QUESTIONS));
       setQuestionType(res.questionType ?? "A");
       setRemaining(res.seconds ?? DEFAULT_SECONDS);
       setSubmitting(false);
@@ -341,7 +346,7 @@ function InterviewRoom() {
 
           <div className="grid min-h-0 flex-1 gap-3 sm:gap-4 lg:grid-cols-2">
             <QuestionPanel
-              questionNumber={Math.min(answered + 1, TOTAL_QUESTIONS)}
+              questionNumber={Math.min(Math.max(mainAsked, 1), TOTAL_QUESTIONS)}
               total={TOTAL_QUESTIONS}
               questionType={questionType}
               isFollowUp={currentKind === "followup"}
