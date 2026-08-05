@@ -275,7 +275,7 @@ function InterviewRoom() {
           // The report is still shown from the session — saving is best-effort.
           console.error(saveError);
         }
-        navigate({ to: "/report" });
+        navigate({ to: "/report", search: { id: undefined } });
         return;
       }
 
