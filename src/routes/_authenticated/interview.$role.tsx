@@ -404,6 +404,7 @@ function InterviewRoom() {
               ) : (
                 <SpokenAnswerPanel
                   transcript={input}
+                  fill
                   listening={listening}
                   supported={voiceSupported}
                   disabled={loading || submitting || finished}
