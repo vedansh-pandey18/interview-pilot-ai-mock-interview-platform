@@ -52,9 +52,9 @@ function InterviewRoom() {
   // Full conversation history — every request resends all of this.
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [answered, setAnswered] = useState(0);
-  // Number of MAIN interview questions asked so far (1..5). Follow-ups never
-  // increment this — the "Question X of 5" label is derived only from it.
-  const [mainAsked, setMainAsked] = useState(0);
+  // The sole Realistic-mode source of truth for the current MAIN question.
+  // It advances only when a structured MAIN response starts the next question.
+  const [mainQuestionIndex, setMainQuestionIndex] = useState(0);
   const [currentKind, setCurrentKind] = useState<"main" | "followup">("main");
   const [questionType, setQuestionType] = useState<"A" | "B">("A");
   const [done, setDone] = useState(false);
@@ -135,16 +135,38 @@ function InterviewRoom() {
     if (mode === "realistic" && !mediaGranted) return;
     startedRef.current = true;
     const opening: ChatMessage[] = [{ role: "user", content: "Start the interview." }];
-    turn({ data: { roleId, messages: opening, resumeText: resumeRef.current } })
+    turn({
+      data: {
+        roleId,
+        messages: opening,
+        resumeText: resumeRef.current,
+        ...(mode === "realistic"
+          ? { mainQuestionIndex: 0, currentQuestionKind: "main" as const }
+          : {}),
+      },
+    })
       .then((res: {
         reply: string;
         seconds: number;
         kind: "main" | "followup" | "final";
         questionType: "A" | "B";
       }) => {
-        setMessages([...opening, { role: "assistant", content: res.reply }]);
+        const openingIndex = mode === "realistic" && res.kind === "main" ? 1 : 0;
+        setMessages([
+          ...opening,
+          {
+            role: "assistant",
+            content: res.reply,
+            ...(mode === "realistic"
+              ? {
+                  mainQuestionIndex: openingIndex,
+                  questionKind: res.kind,
+                }
+              : {}),
+          },
+        ]);
         setCurrentKind(res.kind === "followup" ? "followup" : "main");
-        if (res.kind !== "followup") setMainAsked((n) => Math.min(n + 1, TOTAL_QUESTIONS));
+        if (mode === "realistic") setMainQuestionIndex(openingIndex);
         setQuestionType(res.questionType ?? "A");
         setRemaining(res.seconds ?? DEFAULT_SECONDS);
         setLoading(false);
@@ -226,7 +248,7 @@ function InterviewRoom() {
     currentKind === "main" && answered === TOTAL_QUESTIONS - 1 ? "Finish" : "Submit Answer";
   const progressLabel = loading
     ? "Preparing your interview"
-    : `Question ${Math.min(answered + 1, TOTAL_QUESTIONS)} of ${TOTAL_QUESTIONS}${
+    : `Question ${Math.min(Math.max(mainQuestionIndex, 1), TOTAL_QUESTIONS)} of ${TOTAL_QUESTIONS}${
         currentKind === "followup" ? " · follow-up" : ""
       }`;
 
@@ -241,22 +263,53 @@ function InterviewRoom() {
     stopVoiceRef.current();
     const text = raw || "(no answer given)";
     const nextAnswered = currentKind === "followup" ? answered : answered + 1;
-    const history: ChatMessage[] = [...messages, { role: "user", content: text }];
+    const history: ChatMessage[] = [
+      ...messages,
+      {
+        role: "user",
+        content: text,
+        ...(realistic
+          ? { mainQuestionIndex, questionKind: currentKind }
+          : {}),
+      },
+    ];
 
     setMessages(history);
     setInput("");
     voiceBaseRef.current = "";
-    setAnswered(nextAnswered);
+    if (!realistic) setAnswered(nextAnswered);
     setSubmitting(true);
     setError(null);
 
     try {
       // Always send the entire conversation, never just the latest message.
-      const res = await turn({ data: { roleId, messages: history, resumeText: resumeRef.current } });
-      const withReply: ChatMessage[] = [...history, { role: "assistant", content: res.reply }];
+      const res = await turn({
+        data: {
+          roleId,
+          messages: history,
+          resumeText: resumeRef.current,
+          ...(realistic ? { mainQuestionIndex, currentQuestionKind: currentKind } : {}),
+        },
+      });
+      const responseMainQuestionIndex = realistic && res.kind === "main"
+        ? Math.min(mainQuestionIndex + 1, TOTAL_QUESTIONS)
+        : mainQuestionIndex;
+      const withReply: ChatMessage[] = [
+        ...history,
+        {
+          role: "assistant",
+          content: res.reply,
+          ...(realistic
+            ? {
+                mainQuestionIndex: responseMainQuestionIndex,
+                questionKind: res.kind,
+              }
+            : {}),
+        },
+      ];
       setMessages(withReply);
 
-      if (res.kind === "final" || (nextAnswered >= TOTAL_QUESTIONS && res.kind !== "followup")) {
+      if (res.kind === "final" || (!realistic && nextAnswered >= TOTAL_QUESTIONS && res.kind !== "followup")) {
         setDone(true);
         const report = await grade({
           data: {
@@ -284,7 +337,7 @@ function InterviewRoom() {
       }
 
       setCurrentKind(res.kind === "followup" ? "followup" : "main");
-      if (res.kind !== "followup") setMainAsked((n) => Math.min(n + 1, TOTAL_QUESTIONS));
+      if (realistic) setMainQuestionIndex(responseMainQuestionIndex);
       setQuestionType(res.questionType ?? "A");
       setRemaining(res.seconds ?? DEFAULT_SECONDS);
       setSubmitting(false);
@@ -346,7 +399,7 @@ function InterviewRoom() {
 
           <div className="grid min-h-0 flex-1 gap-3 sm:gap-4 lg:grid-cols-2">
             <QuestionPanel
-              questionNumber={Math.min(Math.max(mainAsked, 1), TOTAL_QUESTIONS)}
+              questionNumber={Math.min(Math.max(mainQuestionIndex, 1), TOTAL_QUESTIONS)}
               total={TOTAL_QUESTIONS}
               questionType={questionType}
               isFollowUp={currentKind === "followup"}

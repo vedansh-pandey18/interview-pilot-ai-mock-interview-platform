@@ -3,16 +3,26 @@ import { z } from "zod";
 import { callGatewayJson, callGatewayText } from "./interview.server";
 import { buildSystemPrompt } from "./interview-prompt";
 
-export type ChatMessage = { role: "user" | "assistant"; content: string };
+export type ChatMessage = {
+  role: "user" | "assistant";
+  content: string;
+  /** Realistic-mode structure used by the UI and grader; omitted in Standard mode. */
+  mainQuestionIndex?: number;
+  questionKind?: "main" | "followup" | "final";
+};
 
 const TurnInput = z.object({
   roleId: z.string().min(1),
   resumeText: z.string().max(20000).optional(),
+  mainQuestionIndex: z.number().int().min(0).max(5).optional(),
+  currentQuestionKind: z.enum(["main", "followup"]).optional(),
   messages: z
     .array(
       z.object({
         role: z.enum(["user", "assistant"]),
         content: z.string(),
+        mainQuestionIndex: z.number().int().min(0).max(5).optional(),
+        questionKind: z.enum(["main", "followup", "final"]).optional(),
       }),
     )
     .min(1),
@@ -25,9 +35,22 @@ const TurnInput = z.object({
 export const interviewTurn = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => TurnInput.parse(data))
   .handler(async ({ data }) => {
+    const structuredState = data.mainQuestionIndex === undefined
+      ? []
+      : [{
+          role: "system" as const,
+          content:
+            data.mainQuestionIndex === 0
+              ? "APPLICATION STATE: No main question has started. Ask MAIN question 1 now and tag it <<Q:MAIN>>."
+              : `APPLICATION STATE: The candidate has just answered ${data.currentQuestionKind === "followup" ? "a FOLLOW-UP for" : "MAIN"} question ${data.mainQuestionIndex}. ` +
+                (data.mainQuestionIndex === 5
+                  ? "Do not ask another main question. Produce the FINAL EVALUATION now."
+                  : `A follow-up remains part of main question ${data.mainQuestionIndex} and MUST use <<Q:FOLLOWUP>>. If moving on, ask MAIN question ${data.mainQuestionIndex + 1} and use <<Q:MAIN>>. Never announce a different main-question number.`),
+        }];
     const reply = await callGatewayText([
       { role: "system", content: buildSystemPrompt(data.roleId, data.resumeText) },
-      ...data.messages,
+      ...structuredState,
+      ...data.messages.map(({ role, content }) => ({ role, content })),
     ]);
     const tag = /<<\s*TYPE\s*:\s*([AB])\s*>>/i.exec(reply);
     const kindTag = /<<\s*Q\s*:\s*(MAIN|FOLLOWUP)\s*>>/i.exec(reply);
@@ -93,7 +116,12 @@ export const gradeInterview = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => ReportInput.parse(data))
   .handler(async ({ data }) => {
     const transcript = data.transcript
-      .map((m) => `${m.role === "user" ? "CANDIDATE" : "INTERVIEWER"}: ${m.content}`)
+      .map((m) => {
+        const structure = m.mainQuestionIndex
+          ? ` [MAIN QUESTION ${m.mainQuestionIndex}${m.questionKind === "followup" ? " FOLLOW-UP" : ""}]`
+          : "";
+        return `${m.role === "user" ? "CANDIDATE" : "INTERVIEWER"}${structure}: ${m.content}`;
+      })
       .join("\n\n");
     const resume = (data.resumeText ?? "").trim().slice(0, 12000);
 
