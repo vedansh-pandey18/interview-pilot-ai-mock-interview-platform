@@ -121,7 +121,7 @@ function InterviewRoom() {
   }
 
   const finished = done;
-  const progress = realistic
+  const progress = mode === "realistic"
     ? (Math.max(0, mainQuestionIndex - 1) / TOTAL_QUESTIONS) * 100
     : (Math.min(answered, TOTAL_QUESTIONS) / TOTAL_QUESTIONS) * 100;
 
