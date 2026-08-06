@@ -121,7 +121,9 @@ function InterviewRoom() {
   }
 
   const finished = done;
-  const progress = (Math.min(answered, TOTAL_QUESTIONS) / TOTAL_QUESTIONS) * 100;
+  const progress = realistic
+    ? (Math.max(0, mainQuestionIndex - 1) / TOTAL_QUESTIONS) * 100
+    : (Math.min(answered, TOTAL_QUESTIONS) / TOTAL_QUESTIONS) * 100;
 
   useEffect(() => {
     if (!role) return;
@@ -245,7 +247,10 @@ function InterviewRoom() {
     [...messages].reverse().find((m) => m.role === "assistant")?.content ?? "";
   const timeLabel = loading || finished ? "--:--" : formatTime(remaining);
   const submitLabel =
-    currentKind === "main" && answered === TOTAL_QUESTIONS - 1 ? "Finish" : "Submit Answer";
+    currentKind === "main" &&
+    (realistic ? mainQuestionIndex === TOTAL_QUESTIONS : answered === TOTAL_QUESTIONS - 1)
+      ? "Finish"
+      : "Submit Answer";
   const progressLabel = loading
     ? "Preparing your interview"
     : `Question ${Math.min(Math.max(mainQuestionIndex, 1), TOTAL_QUESTIONS)} of ${TOTAL_QUESTIONS}${

@@ -90,6 +90,8 @@ const ReportInput = z.object({
       z.object({
         role: z.enum(["user", "assistant"]),
         content: z.string(),
+        mainQuestionIndex: z.number().int().min(0).max(5).optional(),
+        questionKind: z.enum(["main", "followup", "final"]).optional(),
       }),
     )
     .min(1),
