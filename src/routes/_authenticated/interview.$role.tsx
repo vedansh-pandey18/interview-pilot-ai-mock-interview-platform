@@ -152,8 +152,9 @@ function InterviewRoom() {
         seconds: number;
         kind: "main" | "followup" | "final";
         questionType: "A" | "B";
+        hasExplicitQuestionKind: boolean;
       }) => {
-        const openingIndex = mode === "realistic" && res.kind === "main" ? 1 : 0;
+        const openingIndex = mode === "realistic" ? 1 : 0;
         setMessages([
           ...opening,
           {
@@ -296,7 +297,7 @@ function InterviewRoom() {
           ...(realistic ? { mainQuestionIndex, currentQuestionKind: currentKind } : {}),
         },
       });
-      const responseMainQuestionIndex = realistic && res.kind === "main"
+      const responseMainQuestionIndex = realistic && res.kind === "main" && res.hasExplicitQuestionKind
         ? Math.min(mainQuestionIndex + 1, TOTAL_QUESTIONS)
         : mainQuestionIndex;
       const withReply: ChatMessage[] = [
@@ -341,7 +342,9 @@ function InterviewRoom() {
         return;
       }
 
-      setCurrentKind(res.kind === "followup" ? "followup" : "main");
+      if (!realistic || res.hasExplicitQuestionKind) {
+        setCurrentKind(res.kind === "followup" ? "followup" : "main");
+      }
       if (realistic) setMainQuestionIndex(responseMainQuestionIndex);
       setQuestionType(res.questionType ?? "A");
       setRemaining(res.seconds ?? DEFAULT_SECONDS);

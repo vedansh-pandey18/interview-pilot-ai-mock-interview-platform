@@ -69,6 +69,7 @@ export const interviewTurn = createServerFn({ method: "POST" })
       reply: clean,
       questionType,
       kind,
+      hasExplicitQuestionKind: Boolean(kindTag),
       // Type A: conceptual/behavioural (3 min). Type B: coding/SQL (8 min).
       seconds: kind === "followup" ? 90 : questionType === "B" ? 480 : 180,
     };
