@@ -8,6 +8,7 @@ import { saveSession } from "@/lib/session-store";
 import { saveInterview } from "@/lib/interviews.service";
 import { loadResume } from "@/lib/resume-store";
 import { loadMode, type InterviewMode } from "@/lib/mode-store";
+import { nextMainQuestionIndex } from "@/lib/main-question-state";
 import { useSpeechRecognition } from "@/hooks/use-speech-recognition";
 import { useMediaStream } from "@/hooks/use-media-stream";
 import { PermissionGate } from "@/components/interview/permission-gate";
@@ -297,8 +298,13 @@ function InterviewRoom() {
           ...(realistic ? { mainQuestionIndex, currentQuestionKind: currentKind } : {}),
         },
       });
-      const responseMainQuestionIndex = realistic && res.kind === "main" && res.hasExplicitQuestionKind
-        ? Math.min(mainQuestionIndex + 1, TOTAL_QUESTIONS)
+      const responseMainQuestionIndex = realistic
+        ? nextMainQuestionIndex(
+            mainQuestionIndex,
+            res.kind,
+            res.hasExplicitQuestionKind,
+            TOTAL_QUESTIONS,
+          )
         : mainQuestionIndex;
       const withReply: ChatMessage[] = [
         ...history,
