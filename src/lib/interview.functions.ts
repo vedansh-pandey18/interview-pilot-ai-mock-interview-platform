@@ -62,9 +62,10 @@ export const interviewTurn = createServerFn({ method: "POST" })
     const isFinal = !tag && !kindTag && /FINAL EVALUATION/i.test(clean);
     const kind: "main" | "followup" | "final" = isFinal
       ? "final"
-      : kindTag?.[1]?.toUpperCase() === "FOLLOWUP"
-        ? "followup"
-        : "main";
+      : kindTag?.[1]?.toUpperCase() === "MAIN"
+        ? "main"
+        // Untagged (or FOLLOWUP-tagged) replies never consume a main-question slot.
+        : "followup";
     return {
       reply: clean,
       questionType,
