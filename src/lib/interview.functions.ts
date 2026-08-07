@@ -60,12 +60,18 @@ export const interviewTurn = createServerFn({ method: "POST" })
       .trim();
     const questionType: "A" | "B" = (tag?.[1]?.toUpperCase() as "A" | "B") ?? inferType(clean);
     const isFinal = !tag && !kindTag && /FINAL EVALUATION/i.test(clean);
+    // Realistic mode (structured state) is the only caller that tracks main
+    // questions, so only there does an untagged reply fall back to "followup"
+    // instead of silently consuming a main-question slot.
+    const untaggedKind: "main" | "followup" =
+      data.mainQuestionIndex === undefined ? "main" : "followup";
     const kind: "main" | "followup" | "final" = isFinal
       ? "final"
-      : kindTag?.[1]?.toUpperCase() === "MAIN"
-        ? "main"
-        // Untagged (or FOLLOWUP-tagged) replies never consume a main-question slot.
-        : "followup";
+      : kindTag
+        ? kindTag[1]!.toUpperCase() === "FOLLOWUP"
+          ? "followup"
+          : "main"
+        : untaggedKind;
     return {
       reply: clean,
       questionType,
