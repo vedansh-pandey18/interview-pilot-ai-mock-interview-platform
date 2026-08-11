@@ -148,7 +148,8 @@ export const gradeInterview = createServerFn({ method: "POST" })
         const structure = m.mainQuestionIndex
           ? ` [MAIN QUESTION ${m.mainQuestionIndex}${m.questionKind === "followup" ? " FOLLOW-UP" : ""}]`
           : "";
-        return `${m.role === "user" ? "CANDIDATE" : "INTERVIEWER"}${structure}: ${m.content}`;
+        const flag = m.role === "user" && m.unanswered ? " [UNANSWERED — NO ANSWER PROVIDED]" : "";
+        return `${m.role === "user" ? "CANDIDATE" : "INTERVIEWER"}${structure}${flag}: ${m.content}`;
       })
       .join("\n\n");
     const resume = (data.resumeText ?? "").trim().slice(0, 12000);
@@ -187,6 +188,25 @@ export const gradeInterview = createServerFn({ method: "POST" })
     ]);
 
     const perQuestion = (report.perQuestion ?? []).slice(0, 5);
+
+    // Deterministic rule: a main question with no meaningful answer scores 0/10.
+    // The LLM never decides this.
+    const unansweredMains = new Set<number>();
+    let ordinal = 0;
+    for (const m of data.transcript) {
+      if (m.role !== "user") continue;
+      if (m.questionKind === "followup") continue;
+      const index = m.mainQuestionIndex ?? ++ordinal;
+      if (m.unanswered) unansweredMains.add(index);
+    }
+    for (const index of unansweredMains) {
+      const entry = perQuestion[index - 1];
+      if (entry) {
+        entry.score = 0;
+        entry.feedback = "No answer was given for this question.";
+      }
+    }
+
     let modelAnswers = report.modelAnswers ?? (report.modelAnswer ? [report.modelAnswer] : []);
 
     // Guarantee every question tied at the lowest score is represented.
@@ -228,6 +248,11 @@ export const gradeInterview = createServerFn({ method: "POST" })
 
     return {
       ...report,
+      overallScore: perQuestion.length
+        ? Math.round(
+            (perQuestion.reduce((sum, q) => sum + (q.score ?? 0), 0) / perQuestion.length) * 10,
+          )
+        : report.overallScore,
       perQuestion,
       strengths: (report.strengths ?? []).slice(0, 2),
       weaknesses: (report.weaknesses ?? []).slice(0, 2),
