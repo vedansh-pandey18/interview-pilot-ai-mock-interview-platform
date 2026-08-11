@@ -9,6 +9,8 @@ export type ChatMessage = {
   /** Realistic-mode structure used by the UI and grader; omitted in Standard mode. */
   mainQuestionIndex?: number;
   questionKind?: "main" | "followup" | "final";
+  /** True when the candidate submitted no meaningful answer for this turn. */
+  unanswered?: boolean;
 };
 
 const TurnInput = z.object({
@@ -16,6 +18,8 @@ const TurnInput = z.object({
   resumeText: z.string().max(20000).optional(),
   mainQuestionIndex: z.number().int().min(0).max(5).optional(),
   currentQuestionKind: z.enum(["main", "followup"]).optional(),
+  /** Type of the question just answered — a follow-up inherits its parent's type. */
+  currentQuestionType: z.enum(["A", "B"]).optional(),
   messages: z
     .array(
       z.object({
@@ -23,6 +27,7 @@ const TurnInput = z.object({
         content: z.string(),
         mainQuestionIndex: z.number().int().min(0).max(5).optional(),
         questionKind: z.enum(["main", "followup", "final"]).optional(),
+        unanswered: z.boolean().optional(),
       }),
     )
     .min(1),
@@ -58,7 +63,7 @@ export const interviewTurn = createServerFn({ method: "POST" })
       .replace(/<<\s*TYPE\s*:\s*[AB]\s*>>/gi, "")
       .replace(/<<\s*Q\s*:\s*(?:MAIN|FOLLOWUP)\s*>>/gi, "")
       .trim();
-    const questionType: "A" | "B" = (tag?.[1]?.toUpperCase() as "A" | "B") ?? inferType(clean);
+    const taggedType: "A" | "B" = (tag?.[1]?.toUpperCase() as "A" | "B") ?? inferType(clean);
     const isFinal = !tag && !kindTag && /FINAL EVALUATION/i.test(clean);
     // Realistic mode (structured state) is the only caller that tracks main
     // questions, so only there does an untagged reply fall back to "followup"
@@ -72,13 +77,25 @@ export const interviewTurn = createServerFn({ method: "POST" })
           ? "followup"
           : "main"
         : untaggedKind;
+    // A follow-up belongs to its parent main question: if the parent was a
+    // coding/SQL (Type B) question, the follow-up stays Type B.
+    const questionType: "A" | "B" =
+      kind === "followup" && data.currentQuestionType === "B" ? "B" : taggedType;
     return {
       reply: clean,
       questionType,
       kind,
       hasExplicitQuestionKind: Boolean(kindTag),
       // Type A: conceptual/behavioural (3 min). Type B: coding/SQL (8 min).
-      seconds: kind === "followup" ? 90 : questionType === "B" ? 480 : 180,
+      // Follow-ups: 1.5 min conceptual, 4 min for coding/SQL.
+      seconds:
+        kind === "followup"
+          ? questionType === "B"
+            ? 240
+            : 90
+          : questionType === "B"
+            ? 480
+            : 180,
     };
   });
 
@@ -100,6 +117,7 @@ const ReportInput = z.object({
         content: z.string(),
         mainQuestionIndex: z.number().int().min(0).max(5).optional(),
         questionKind: z.enum(["main", "followup", "final"]).optional(),
+        unanswered: z.boolean().optional(),
       }),
     )
     .min(1),
