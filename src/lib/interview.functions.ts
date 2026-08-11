@@ -193,8 +193,9 @@ export const gradeInterview = createServerFn({ method: "POST" })
     // The LLM never decides this.
     const unansweredMains = new Set<number>();
     let ordinal = 0;
-    for (const m of data.transcript) {
+    for (const [i, m] of data.transcript.entries()) {
       if (m.role !== "user") continue;
+      if (i === 0) continue; // opening "Start the interview." message
       if (m.questionKind === "followup") continue;
       const index = m.mainQuestionIndex ?? ++ordinal;
       if (m.unanswered) unansweredMains.add(index);
