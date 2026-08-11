@@ -9,6 +9,8 @@ export type ChatMessage = {
   /** Realistic-mode structure used by the UI and grader; omitted in Standard mode. */
   mainQuestionIndex?: number;
   questionKind?: "main" | "followup" | "final";
+  /** True when the candidate submitted no meaningful answer for this turn. */
+  unanswered?: boolean;
 };
 
 const TurnInput = z.object({
@@ -16,6 +18,8 @@ const TurnInput = z.object({
   resumeText: z.string().max(20000).optional(),
   mainQuestionIndex: z.number().int().min(0).max(5).optional(),
   currentQuestionKind: z.enum(["main", "followup"]).optional(),
+  /** Type of the question just answered — a follow-up inherits its parent's type. */
+  currentQuestionType: z.enum(["A", "B"]).optional(),
   messages: z
     .array(
       z.object({
@@ -23,6 +27,7 @@ const TurnInput = z.object({
         content: z.string(),
         mainQuestionIndex: z.number().int().min(0).max(5).optional(),
         questionKind: z.enum(["main", "followup", "final"]).optional(),
+        unanswered: z.boolean().optional(),
       }),
     )
     .min(1),
@@ -58,7 +63,7 @@ export const interviewTurn = createServerFn({ method: "POST" })
       .replace(/<<\s*TYPE\s*:\s*[AB]\s*>>/gi, "")
       .replace(/<<\s*Q\s*:\s*(?:MAIN|FOLLOWUP)\s*>>/gi, "")
       .trim();
-    const questionType: "A" | "B" = (tag?.[1]?.toUpperCase() as "A" | "B") ?? inferType(clean);
+    const taggedType: "A" | "B" = (tag?.[1]?.toUpperCase() as "A" | "B") ?? inferType(clean);
     const isFinal = !tag && !kindTag && /FINAL EVALUATION/i.test(clean);
     // Realistic mode (structured state) is the only caller that tracks main
     // questions, so only there does an untagged reply fall back to "followup"
@@ -72,13 +77,25 @@ export const interviewTurn = createServerFn({ method: "POST" })
           ? "followup"
           : "main"
         : untaggedKind;
+    // A follow-up belongs to its parent main question: if the parent was a
+    // coding/SQL (Type B) question, the follow-up stays Type B.
+    const questionType: "A" | "B" =
+      kind === "followup" && data.currentQuestionType === "B" ? "B" : taggedType;
     return {
       reply: clean,
       questionType,
       kind,
       hasExplicitQuestionKind: Boolean(kindTag),
       // Type A: conceptual/behavioural (3 min). Type B: coding/SQL (8 min).
-      seconds: kind === "followup" ? 90 : questionType === "B" ? 480 : 180,
+      // Follow-ups: 1.5 min conceptual, 4 min for coding/SQL.
+      seconds:
+        kind === "followup"
+          ? questionType === "B"
+            ? 240
+            : 90
+          : questionType === "B"
+            ? 480
+            : 180,
     };
   });
 
@@ -100,6 +117,7 @@ const ReportInput = z.object({
         content: z.string(),
         mainQuestionIndex: z.number().int().min(0).max(5).optional(),
         questionKind: z.enum(["main", "followup", "final"]).optional(),
+        unanswered: z.boolean().optional(),
       }),
     )
     .min(1),
@@ -130,7 +148,8 @@ export const gradeInterview = createServerFn({ method: "POST" })
         const structure = m.mainQuestionIndex
           ? ` [MAIN QUESTION ${m.mainQuestionIndex}${m.questionKind === "followup" ? " FOLLOW-UP" : ""}]`
           : "";
-        return `${m.role === "user" ? "CANDIDATE" : "INTERVIEWER"}${structure}: ${m.content}`;
+        const flag = m.role === "user" && m.unanswered ? " [UNANSWERED — NO ANSWER PROVIDED]" : "";
+        return `${m.role === "user" ? "CANDIDATE" : "INTERVIEWER"}${structure}${flag}: ${m.content}`;
       })
       .join("\n\n");
     const resume = (data.resumeText ?? "").trim().slice(0, 12000);
@@ -169,6 +188,26 @@ export const gradeInterview = createServerFn({ method: "POST" })
     ]);
 
     const perQuestion = (report.perQuestion ?? []).slice(0, 5);
+
+    // Deterministic rule: a main question with no meaningful answer scores 0/10.
+    // The LLM never decides this.
+    const unansweredMains = new Set<number>();
+    let ordinal = 0;
+    for (const [i, m] of data.transcript.entries()) {
+      if (m.role !== "user") continue;
+      if (i === 0) continue; // opening "Start the interview." message
+      if (m.questionKind === "followup") continue;
+      const index = m.mainQuestionIndex ?? ++ordinal;
+      if (m.unanswered) unansweredMains.add(index);
+    }
+    for (const index of unansweredMains) {
+      const entry = perQuestion[index - 1];
+      if (entry) {
+        entry.score = 0;
+        entry.feedback = "No answer was given for this question.";
+      }
+    }
+
     let modelAnswers = report.modelAnswers ?? (report.modelAnswer ? [report.modelAnswer] : []);
 
     // Guarantee every question tied at the lowest score is represented.
@@ -210,6 +249,11 @@ export const gradeInterview = createServerFn({ method: "POST" })
 
     return {
       ...report,
+      overallScore: perQuestion.length
+        ? Math.round(
+            (perQuestion.reduce((sum, q) => sum + (q.score ?? 0), 0) / perQuestion.length) * 10,
+          )
+        : report.overallScore,
       perQuestion,
       strengths: (report.strengths ?? []).slice(0, 2),
       weaknesses: (report.weaknesses ?? []).slice(0, 2),

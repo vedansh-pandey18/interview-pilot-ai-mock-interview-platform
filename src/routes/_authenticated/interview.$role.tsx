@@ -269,12 +269,14 @@ function InterviewRoom() {
     setConfirmShort(false);
     stopVoiceRef.current();
     const text = raw || "(no answer given)";
+    const unanswered = raw.length === 0;
     const nextAnswered = currentKind === "followup" ? answered : answered + 1;
     const history: ChatMessage[] = [
       ...messages,
       {
         role: "user",
         content: text,
+        ...(unanswered ? { unanswered: true } : {}),
         ...(realistic
           ? { mainQuestionIndex, questionKind: currentKind }
           : {}),
@@ -295,6 +297,7 @@ function InterviewRoom() {
           roleId,
           messages: history,
           resumeText: resumeRef.current,
+          currentQuestionType: questionType,
           ...(realistic ? { mainQuestionIndex, currentQuestionKind: currentKind } : {}),
         },
       });
