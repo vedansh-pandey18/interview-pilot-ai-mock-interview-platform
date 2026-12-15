@@ -1,0 +1,7 @@
+# On Netlify, Nitro (bundled via @lovable.dev/vite-tanstack-config) auto-detects
+# the Netlify preset: static assets are written to `dist/` and the SSR server
+# function to `.netlify/functions-internal/`. The `dist/client` layout only
+# applies to Lovable's own Cloudflare builds, so publish `dist` here.
+[build]
+  command = "bun run build"
+  publish = "dist"
